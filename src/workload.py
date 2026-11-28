@@ -1,14 +1,11 @@
 """
-workload.py - pre-generates everything random that does NOT depend on the
-scheduling policy:
+workload.py - makes all the random stuff up front, before any policy runs
 
-  * robot trajectories (mobility along the corridor)
-  * hidden background slowdown of every fog node over time
-  * the stream of IoT requests (arrival time, type, size, noise draws)
+  * robot paths
+  * hidden node slowdown
+  * the requests themselves
 
-Because these are generated once per (scenario, seed), every policy is
-evaluated on exactly the same input ("common random numbers"), so the
-difference in latency is caused only by the placement decisions.
+made once per seed so every policy sees the exact same input, so differences come from the policy only
 """
 from bisect import bisect_right
 from dataclasses import dataclass, field
@@ -19,21 +16,21 @@ import config as C
 
 
 # ---------------------------------------------------------------------------
-# Robot mobility
+# robot movement
 # ---------------------------------------------------------------------------
 class Trajectory:
-    """Piecewise-linear 1-D position of a robot along the corridor."""
+    # robot position along the corridor, straight lines between points
 
     def __init__(self, rng, duration_ms, x_range):
         lo, hi = x_range
         t, x = 0.0, rng.uniform(lo, hi)
         self.t0, self.t1, self.x0, self.x1 = [], [], [], []
-        while t < duration_ms + 60_000:          # a little beyond the end of the run
-            # dwell (picking items)
+        while t < duration_ms + 60_000:          # go a bit past the end
+            # stand still, picking
             dwell = rng.uniform(*C.DWELL_S) * 1000
             self._add(t, t + dwell, x, x)
             t += dwell
-            # travel to the next pick location
+            # walk to the next spot
             nx = rng.uniform(lo, hi)
             travel = abs(nx - x) / C.ROBOT_SPEED_MPS * 1000
             self._add(t, t + travel, x, nx)
@@ -52,21 +49,21 @@ class Trajectory:
 
 
 def zone_of(x):
-    """Index of the AP whose zone covers position x."""
+    # which AP covers position x
     return C.ACCESS_POINTS[min(int(x // C.ZONE_WIDTH_M), len(C.ACCESS_POINTS) - 1)]
 
 
 # ---------------------------------------------------------------------------
-# Hidden background load of each fog node
+# hidden load on nodes
 # ---------------------------------------------------------------------------
 class SlowdownProfile:
-    """Piecewise-constant slowdown factor of one node (unknown to the scheduler)."""
+    # slowdown of a node over time, scheduler cant see it
 
     def __init__(self, rng, duration_ms, degraded=False):
         self.degraded = degraded
         self.times, self.values = [0.0], [rng.uniform(*C.SLOWDOWN_RANGE)]
         t = 0.0
-        while t < duration_ms * 3:              # long enough to also cover draining
+        while t < duration_ms * 3:              # extra long so draining is covered
             t += rng.exponential(C.SLOWDOWN_MEAN_PERIOD_MS)
             self.times.append(t)
             self.values.append(rng.uniform(*C.SLOWDOWN_RANGE))
@@ -88,16 +85,16 @@ class Request:
     rid: int
     robot: int
     t_gen: float
-    kind: str                 # "route" | "inventory"
+    kind: str                 # route or inventory
     upload_kb: float
-    o1_ms: float              # nominal perception work (0 for inventory)
+    o1_ms: float              # perception work, 0 for inventory
     o1_result_kb: float
-    o2_ms: float              # nominal coordination work
+    o2_ms: float              # map work
     result_kb: float
     deadline_ms: float
-    noise_o1: float           # lognormal service-time noise factors
+    noise_o1: float           # noise factors
     noise_o2: float
-    access_up: float          # Wi-Fi channel access delays (ms)
+    access_up: float          # wifi access delays (ms)
     access_down: float
     extra: dict = field(default_factory=dict)
 
@@ -130,7 +127,7 @@ def in_burst(t):
 def make_workload(n_robots, traffic, seed, duration_ms=C.SIM_DURATION_MS):
     rng = np.random.default_rng(seed)
 
-    # --- mobility ------------------------------------------------------------
+    # movement
     n_hot = int(round(C.HOTSPOT_FRACTION * n_robots)) if traffic == "burst" else 0
     hotspot = set(range(n_hot))
     trajectories = []
@@ -139,12 +136,12 @@ def make_workload(n_robots, traffic, seed, duration_ms=C.SIM_DURATION_MS):
         x_range = C.HOTSPOT_ZONE if r in hotspot else (0.0, C.WAREHOUSE_LENGTH_M)
         trajectories.append(Trajectory(rng_r, duration_ms, x_range))
 
-    # --- hidden node load ----------------------------------------------------
+    # node load
     slowdown = {n: SlowdownProfile(np.random.default_rng([seed, 999, i]), duration_ms,
                                    degraded=(n == C.DEGRADED_NODE))
                 for i, n in enumerate(C.NODE_IDS)}
 
-    # --- request arrivals (non-homogeneous Poisson by thinning) ---------------
+    # request arrivals (poisson w/ thinning, rate changes in bursts)
     kinds = list(C.TASK_TYPES)
     probs = [C.TASK_TYPES[k]["prob"] for k in kinds]
     raw = []

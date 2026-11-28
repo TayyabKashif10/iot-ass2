@@ -1,13 +1,8 @@
 """
-predictor.py - fog waiting-time prediction (ass1 Section 3.2, step 1).
+predictor.py - predicts wait time in a queue
 
-An XGBoost regressor predicts how long an incoming operation will wait in a
-fog service queue before it starts executing, from the monitoring features
-defined in environment.FEATURES (queue length, mix of job types, queued work,
-recently observed slowdown, reported utilisation, arrival rate, ...).
-
-If no trained model is available, the scheduler falls back to the recent
-observed average waiting time of that queue (ass1 3.2 fallback).
+xgboost, uses the features from environment.FEATURES (queue length, job types, work, slowdown etc)
+if there's no model file it just uses the recent avg wait instead
 """
 from pathlib import Path
 
@@ -32,14 +27,14 @@ class WaitPredictor:
         return self.booster is not None
 
     def predict(self, rows):
-        """rows: list of feature vectors -> predicted waits in ms (>= 0)."""
+        # list of feature rows in, waits (ms) out, never negative
         X = np.asarray(rows, dtype=np.float32)
         y = self.booster.inplace_predict(X)
         return np.maximum(y, 0.0)
 
 
 def train(X, y, sample_weight=None, **params):
-    """Fit an XGBoost regressor and return the sklearn-style model."""
+    # just fit xgboost, params can be overridden
     defaults = dict(n_estimators=400, max_depth=6, learning_rate=0.05,
                     subsample=0.9, colsample_bytree=0.9, tree_method="hist",
                     objective="reg:squarederror", n_jobs=-1)

@@ -1,24 +1,14 @@
 """
-policies.py - fog-node selection policies.
+policies.py - how we pick the fog node
 
-Baselines
-    NearestNode   : the basic design of ass1 Section 1.2 (primary baseline)
-    LeastLoaded   : node with the fewest committed jobs (ass1 Section 6)
-    RoundRobin    : cycle through the nodes            (ass1 Section 6)
-    RandomPlacement : only used to generate diverse ML training data
+baselines: nearest (main one), least loaded, round robin, random (only for training data)
 
-Proposed
-    LatencyAware  : predicts the end-to-end latency (Eq. 1) of every feasible
-                    single-node and split placement and picks the minimum
-                    (Eq. 3), then checks the deadline.  Flags allow the
-                    ablations of ass1 Section 6:
-                       wait_estimator = "ml" | "queue_len"   (no-ML ablation)
-                       allow_split    = True | False          (no-split ablation)
-                       mobility_aware = True | False          (no-mobility ablation)
+proposed: LatencyAware. guesses total latency for every option (single node or split),
+picks the smallest, then checks the deadline. flags for the ablations:
+    wait_estimator, allow_split, mobility_aware
 
-A placement is a pair (A, B): O1 (perception) runs on A, O2 (coordination)
-runs on B.  A == B is a single-node placement.  Inventory requests only have
-O2, which runs on A (so A == B).
+placement = (A, B), O1 on A and O2 on B. same node if A == B.
+inventory has no O1 so A == B always
 """
 import time
 from dataclasses import dataclass, field
@@ -33,15 +23,15 @@ from workload import zone_of
 @dataclass
 class Decision:
     placement: tuple                 # (A, B)
-    kind: str                        # "simple" or "proposed" -> modelled T_schedule
+    kind: str                        # simple or proposed (changes schedule time)
     predicted_ms: float = float("nan")
     deadline_risk: bool = False
     candidates: list = field(default_factory=list)
-    wall_us: float = 0.0             # real Python time spent deciding
+    wall_us: float = 0.0             # real time it took in python
 
 
 def node_online(node, now):
-    """A node is offline for new tasks while it is inside its failure window."""
+    # offline only inside the failure window
     if node == C.FAILED_NODE:
         lo, hi = C.FAIL_WINDOW_MS
         return not (lo <= now < hi)
@@ -49,15 +39,12 @@ def node_online(node, now):
 
 
 def feasible_nodes(req, now):
-    """Nodes that are online and can run the request's operations.
-    (All nodes host both services in our scenario; F4 pays a map setup cost.)"""
+    # all online nodes (every node can do everything here)
     return [n for n in C.NODE_IDS if node_online(n, now)]
 
 
 def home_node(ap, now=0.0):
-    """Nearest AVAILABLE compatible node for an AP (baseline rule, ass1 1.2):
-    the zone's own node, or - if it is offline - the node with the lowest
-    wired delay from that AP."""
+    # baseline rule: own node of the zone, or if its down the closest one by delay
     n = next(n for n, s in C.FOG_NODES.items() if s["home_ap"] == ap)
     if node_online(n, now):
         return n
@@ -66,7 +53,7 @@ def home_node(ap, now=0.0):
 
 
 # ---------------------------------------------------------------------------
-# Baselines
+# baselines
 # ---------------------------------------------------------------------------
 class NearestNode:
     name = "nearest"
@@ -100,8 +87,7 @@ class RoundRobin:
 
 
 class RandomPlacement:
-    """Mix of nearest-node and random (possibly split) placements, used only to
-    produce a wide variety of queue states for training the predictor."""
+    # nearest + random placements mixed, only so training data has lots of different queue states
     name = "random"
 
     def __init__(self, seed, p_nearest=0.4):
@@ -119,40 +105,40 @@ class RandomPlacement:
 
 
 # ---------------------------------------------------------------------------
-# Proposed technique
+# the proposed one
 # ---------------------------------------------------------------------------
 def select(candidates, deadline_ms):
-    """Eq. 3: p* = argmin_p T_total(p); then the deadline-risk check (ass1 3.1)."""
+    # eq 3, min total. then risk = over the deadline
     best = min(candidates, key=lambda c: c["total"])
     return best, best["total"] > deadline_ms
 
 
 class LatencyAware:
-    HORIZON_MS = 5000.0     # how far ahead the robot's planned route is known
+    HORIZON_MS = 5000.0     # how far ahead we know where the robot goes
 
     def __init__(self, predictor=None, wait_estimator="ml", allow_split=True,
                  mobility_aware=True, name="proposed"):
         if wait_estimator == "ml" and (predictor is None or not predictor.available):
-            wait_estimator = "recent_wait"          # ass1 fallback
+            wait_estimator = "recent_wait"          # no model so use fallback
         self.predictor = predictor
         self.wait_estimator = wait_estimator
         self.allow_split = allow_split
         self.mobility_aware = mobility_aware
         self.name = name
 
-    # ---- step 1: predict fog waiting time for a set of queues ---------------
+    # step 1: predict waits
     def _waits(self, queues, rows):
         if self.wait_estimator == "ml":
             return list(self.predictor.predict(rows))
-        if self.wait_estimator == "queue_len":      # rule-based: queue length x mean service
+        if self.wait_estimator == "queue_len":      # simple rule, queue len * mean service
             out = []
             for q, f in zip(queues, rows):
                 ms = q.recent_mean_service() or f[-1]
                 out.append(f[0] * ms)
             return out
-        return [q.recent_mean_wait() for q in queues]  # "recent_wait" fallback
+        return [q.recent_mean_wait() for q in queues]  # fallback
 
-    # ---- step 3: predict where the robot will be when the result returns -----
+    # step 3: guess where the robot will be when result is back
     def _return_estimate(self, req, ctx, node_b, t_done, pops):
         if self.mobility_aware:
             t_look = min(t_done, ctx.now + self.HORIZON_MS)
@@ -166,7 +152,7 @@ class LatencyAware:
     def estimate_candidates(self, req, ctx):
         nodes = feasible_nodes(req, ctx.now)
         cl = ctx.cluster
-        # predicted wait + processing on every relevant queue (one batched ML call)
+        # waits + processing for all queues, one ML call for everything
         if req.has_o1:
             qs = [cl.q(n, "perc") for n in nodes] + [cl.q(n, "map") for n in nodes]
             works = [req.o1_ms] * len(nodes) + [req.o2_ms] * len(nodes)
@@ -176,7 +162,7 @@ class LatencyAware:
             works, stages = [req.o2_ms] * len(nodes), [1] * len(nodes)
         rows = [q.features(s, w) for q, s, w in zip(qs, stages, works)]
         waits = self._waits(qs, rows)
-        # step 2: processing estimate = nominal time x recently observed slowdown
+        # step 2: proc = nominal * recent slowdown
         procs = [f[-1] * f[4] for f in rows]
         k = len(nodes)
         if req.has_o1:
@@ -192,7 +178,7 @@ class LatencyAware:
             bs = nodes if (req.has_o1 and self.allow_split) else [a]
             for b in bs:
                 c = dict(placement=(a, b),
-                         elapsed=ctx.elapsed,                       # sense + upload (already happened)
+                         elapsed=ctx.elapsed,                       # already happened
                          schedule=C.SCHEDULE_MS["proposed"],
                          forward=forward_ms(ctx.ap, a, req.upload_kb),
                          wait1=W1[a], proc1=P1[a],
@@ -215,7 +201,7 @@ class LatencyAware:
 
 
 def make_policy(name, predictor=None, seed=0):
-    """Factory used by the experiment scripts."""
+    # make a policy by name
     if name == "nearest":
         return NearestNode()
     if name == "least_loaded":
@@ -226,7 +212,7 @@ def make_policy(name, predictor=None, seed=0):
         return RandomPlacement(seed)
     if name == "proposed":
         return LatencyAware(predictor, name=name)
-    if name == "proposed_round1":       # model before the feedback-retraining round
+    if name == "proposed_round1":       # old model, before retraining
         from predictor import MODEL_PATH, WaitPredictor
         return LatencyAware(WaitPredictor(MODEL_PATH.with_name("wait_xgb_round1.json")), name=name)
     if name == "proposed_no_ml":

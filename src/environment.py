@@ -1,11 +1,8 @@
 """
-environment.py - fog nodes, their service queues, and the network delay model.
+environment.py - fog nodes, queues and network delays
 
-Each fog node runs two services, each with its own FIFO queue and one worker:
-    "perc" : perception (operation O1)
-    "map"  : coordination / map / inventory (operation O2)
-So a node can have a short perception queue but a long map queue, which is
-exactly the situation in the ass1 Table 3 example.
+every node has 2 services (perc and map), each one has its own fifo queue + 1 worker.
+so perc queue can be short while map queue is long, like the table 3 example in ass1
 """
 from collections import deque
 from dataclasses import dataclass
@@ -17,15 +14,15 @@ import config as C
 
 
 # ---------------------------------------------------------------------------
-# Network delay model  (Eq. 2 of ass1: T_transmission ~= S / B)
+# network delays (eq 2: time = size / bandwidth)
 # ---------------------------------------------------------------------------
 def tx_ms(size_kb, mbps):
-    """Transmission time in ms of size_kb kilobytes over an mbps link."""
+    # KB * 8 = kilobits, / Mbps gives ms
     return size_kb * 8.0 / mbps
 
 
 def wifi_mbps(n_in_zone):
-    """Effective per-robot Wi-Fi throughput under contention."""
+    # more robots in zone = slower
     return C.WIFI_THROUGHPUT_MBPS / (1.0 + n_in_zone / C.WIFI_CONTENTION_K)
 
 
@@ -34,12 +31,12 @@ def upload_ms(size_kb, n_in_zone, access_delay):
 
 
 def forward_ms(ap, node, size_kb):
-    """AP -> gateway -> wired backbone -> fog node."""
+    # AP to node over the wire
     return C.AP_TO_FOG_DELAY_MS[ap][node] + tx_ms(size_kb, C.BACKBONE_MBPS)
 
 
 def inter_fog_ms(a, b, size_kb):
-    """Transfer of the intermediate O1 result from node a to node b (0 if a == b)."""
+    # send O1 result a -> b, free if same node
     if a == b:
         return 0.0
     extra = C.INTER_FOG_EXTRA_F4_MS if "F4" in (a, b) else 0.0
@@ -47,19 +44,19 @@ def inter_fog_ms(a, b, size_kb):
 
 
 def return_ms(node, ap, size_kb, n_in_zone, access_delay):
-    """Fog node -> backbone -> robot's CURRENT AP -> Wi-Fi downlink."""
+    # way back, goes to the AP the robot is at NOW (might have moved)
     return (C.AP_TO_FOG_DELAY_MS[ap][node] + tx_ms(size_kb, C.BACKBONE_MBPS)
             + access_delay + tx_ms(size_kb, wifi_mbps(n_in_zone)))
 
 
 # ---------------------------------------------------------------------------
-# Fog service queue
+# the queue stuff
 # ---------------------------------------------------------------------------
 @dataclass
 class Job:
     key: tuple          # (request id, stage)
-    kind: str           # request type: "route" | "inventory"
-    nominal_ms: float   # expected service time at nominal speed (incl. setup)
+    kind: str           # route or inventory
+    nominal_ms: float   # expected time, setup included
     t_commit: float
     t_start: float = None
 
@@ -67,12 +64,11 @@ class Job:
 FEATURES = ["n_jobs", "n_route", "n_inventory", "work_ms", "slowdown_recent",
             "util_reported", "arrivals_1s", "speed", "is_map", "stage", "n_remap",
             "job_nominal_ms"]
-# NOTE: policies.py relies on index 0 = n_jobs, 4 = slowdown_recent, -1 = job_nominal_ms
+# careful!! policies.py uses indexes directly: 0 = n_jobs, 4 = slowdown_recent, -1 = job_nominal_ms. dont reorder
 
 
 class ServiceQueue:
-    """One FIFO service (perc or map) on one fog node, plus the monitoring
-    information that the node reports to the scheduler."""
+    # one queue (perc or map) on one node + the stats it reports
 
     def __init__(self, env, node, service, rng):
         self.env, self.node, self.service = env, node, service
@@ -80,29 +76,29 @@ class ServiceQueue:
         self.speed = spec["perc_speed"] if service == "perc" else spec["map_speed"]
         self.setup_ms = spec["map_setup_ms"] if service == "map" else 0.0
         self.res = simpy.Resource(env, capacity=1)
-        self.jobs = {}                       # committed, not yet finished
-        self.recent_ratio = deque(maxlen=10) # actual / nominal service time
+        self.jobs = {}                       # committed but not done
+        self.recent_ratio = deque(maxlen=10) # actual / nominal
         self.recent_service = deque(maxlen=10)
         self.recent_wait = deque(maxlen=10)
-        self.arrivals = deque()              # commit times (for arrival-rate feature)
+        self.arrivals = deque()              # for arrival rate feature
         self.busy_ms = 0.0
         self.util_reported = 0.0
         self._last_busy = 0.0
         self._rng = rng
 
-    # nominal service time of a job on this queue (known to the scheduler)
+    # expected time, scheduler knows this
     def nominal(self, work_ms):
         return work_ms / self.speed + self.setup_ms
 
-    # ---- scheduler-side bookkeeping ------------------------------------------
+    # scheduler stuff
     def commit(self, key, kind, work_ms):
-        """Scheduler reserves capacity for a job (ass1 5.3 step 5)."""
+        # reserve a spot (step 5)
         now = self.env.now
         self.jobs[key] = Job(key, kind, self.nominal(work_ms), now)
         self.arrivals.append(now)
 
     def features(self, stage, work_ms):
-        """Monitoring features describing this queue right now (ML inputs)."""
+        # features for the ML model, snapshot of the queue
         now = self.env.now
         while self.arrivals and self.arrivals[0] < now - 1000.0:
             self.arrivals.popleft()
@@ -130,9 +126,9 @@ class ServiceQueue:
     def recent_mean_wait(self):
         return float(np.mean(self.recent_wait)) if self.recent_wait else 0.0
 
-    # ---- execution (SimPy process) -------------------------------------------
+    # actually running jobs (simpy)
     def execute(self, key, work_ms, noise, slowdown_profile):
-        """Queue the job, wait for the worker, run it. Returns (wait, proc)."""
+        # wait in line, run, return (wait, proc)
         t_arrive = self.env.now
         with self.res.request() as req:
             yield req
@@ -150,14 +146,14 @@ class ServiceQueue:
         return wait, proc
 
     def report_status(self):
-        """Periodic status report: utilisation over the last period (noisy)."""
+        # utilisation since last report, plus some noise
         u = (self.busy_ms - self._last_busy) / C.STATUS_PERIOD_MS
         self._last_busy = self.busy_ms
         self.util_reported = float(np.clip(u + self._rng.normal(0, 0.05), 0.0, 1.5))
 
 
 class FogCluster:
-    """All fog nodes: queues[(node, service)]."""
+    # holds all the queues
 
     def __init__(self, env, seed):
         rng = np.random.default_rng([seed, 4242])

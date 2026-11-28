@@ -1,22 +1,17 @@
 """
-generate_training_data.py - produce historical "logs" for training the
-waiting-time predictor (ass1 5.3 step 7: record feedback).
+generate_training_data.py - makes the logs we train the wait predictor on
 
-The simulator is run on TRAINING seeds (never used for evaluation), for the
-conditions in config.TRAIN_CONDITIONS ("complex" is held out entirely), under
-three policies, so that the logs cover light, balanced and overloaded queue states:
-    random          : random single/split placements mixed with nearest-node
-    nearest         : the baseline (creates long queues in hot zones)
-    proposed_no_ml  : rule-based latency-aware scheduler (balanced queues)
+uses training seeds only (not the eval ones) and skips "complex" completely.
+3 policies so we get easy, medium and overloaded queues:
+    random, nearest, proposed_no_ml
 
-For every operation we log the queue features seen at decision time and the
-waiting time it actually experienced.  Output: data/train.csv
+logs queue features + the wait that really happened -> data/train.csv
 
-Two rounds (run in this order):
-    python src/generate_training_data.py            # round 1 (3 policies above)
-    python src/train_predictor.py                   # -> round-1 model
-    python src/generate_training_data.py --round 2  # proposed scheduler + round-1 model
-    python src/train_predictor.py                   # -> final model (round 1 + 2 data)
+two rounds, order matters:
+    python src/generate_training_data.py
+    python src/train_predictor.py
+    python src/generate_training_data.py --round 2
+    python src/train_predictor.py
 """
 import sys
 import time
@@ -40,7 +35,7 @@ def job(args):
     policy, n, traffic, seed, condition = args
     C.apply_condition(condition)
     wl = make_workload(n, traffic, seed)
-    # round 2 always uses the ROUND-1 model (the model whose mistakes we want to log)
+    # round 2 uses the round 1 model, we want to see its mistakes
     pred = WaitPredictor(MODEL_PATH.with_name("wait_xgb_round1.json")) if policy == "proposed" else None
     out = run(wl, make_policy(policy, pred, seed=seed), record_training=True)
     df = out["training"]
@@ -50,9 +45,7 @@ def job(args):
 
 
 def main():
-    # --round 2 : feedback loop.  Run the PROPOSED scheduler with the round-1
-    # model on the training seeds, log what actually happened, and append it
-    # to the training set (ass1 5.3 step 7, "later retraining").
+    # --round 2 = feedback thing. run proposed w/ round 1 model, log it, add to training set
     rnd = 2 if "--round" in sys.argv and sys.argv[sys.argv.index("--round") + 1] == "2" else 1
     policies = POLICIES if rnd == 1 else ["proposed"]
     jobs = [(p, n, t, s, c) for p in policies for c in C.TRAIN_CONDITIONS for n in C.TRAIN_FLEETS
@@ -61,11 +54,11 @@ def main():
     with Pool(6) as pool:
         parts = pool.map(job, jobs)
     df = pd.concat(parts, ignore_index=True)
-    # keep the file manageable: drop most of the (uninformative) zero-wait rows
+    # too many zero wait rows, throw most away
     zero = df.wait <= 0.0
     df["weight"] = 1.0
     keep0 = df[zero].sample(frac=0.3, random_state=0).copy()
-    keep0["weight"] = 1.0 / 0.3                 # re-weight so the model stays unbiased
+    keep0["weight"] = 1.0 / 0.3                 # weight back up so its not biased
     df = pd.concat([df[~zero], keep0]).sort_index()
     df["round"] = rnd
     (ROOT / "data").mkdir(exist_ok=True)

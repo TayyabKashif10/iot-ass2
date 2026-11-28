@@ -1,15 +1,11 @@
 """
-simulator.py - discrete-event simulation (SimPy) of the warehouse IoT system.
+simulator.py - the simpy simulation
 
-The life of one request (ass1 Eq. 1 and Table 1):
+what happens to one request:
+    sense -> wifi upload -> scheduling -> forward to A -> O1 on A
+    -> (move to B if split) -> O2 on B -> back to robot (+ handover penalty if it moved)
 
-    sense/edge -> Wi-Fi upload -> scheduling decision -> forward to node A
-    -> queue + O1 perception on A -> inter-fog transfer A->B (if split)
-    -> queue + O2 coordination on B -> return to the robot's CURRENT AP
-    (+ handover penalty if the robot changed AP meanwhile)
-
-Every component is measured and logged, so that the end-to-end latency is
-exactly the sum of its parts.
+every part is logged so e2e = sum of the parts
 """
 from types import SimpleNamespace
 
@@ -21,14 +17,7 @@ from environment import FogCluster, forward_ms, inter_fog_ms, return_ms, upload_
 
 
 def run(workload, policy, record_training=False, keep_candidates=False, until=None):
-    """Simulate `workload` under `policy`.
-
-    Returns a dict with:
-        log       : DataFrame, one row per request (latency components etc.)
-        util      : dict (node, service) -> utilisation
-        training  : DataFrame of (features, actual wait) rows if record_training
-        decisions : list of (request, Decision) if keep_candidates
-    """
+    # returns dict: log (one row per request), util, training (if asked), decisions (if asked)
     env = simpy.Environment()
     cluster = FogCluster(env, workload.seed)
     rows, train_rows, decisions = [], [], []
@@ -39,15 +28,15 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
         traj = workload.trajectories[req.robot]
         rec = dict(rid=req.rid, robot=req.robot, kind=req.kind, t_gen=req.t_gen,
                    hotspot=req.robot in workload.hotspot_robots, deadline=req.deadline_ms)
-        # 1) sensing + edge preparation on the robot
+        # 1) sensing
         yield env.timeout(C.SENSE_EDGE_MS)
         rec["sense"] = C.SENSE_EDGE_MS
-        # 2) Wi-Fi upload through the current AP (contention = robots in zone)
+        # 2) wifi upload
         ap0 = workload.robot_ap(req.robot, env.now)
         up = upload_ms(req.upload_kb, workload.zone_population(ap0, env.now), req.access_up)
         yield env.timeout(up)
         rec["upload"] = up
-        # 3) scheduling decision at the local gateway/scheduler
+        # 3) scheduler picks nodes
         ctx = SimpleNamespace(now=env.now, ap=ap0, cluster=cluster, workload=workload,
                               elapsed=env.now - req.t_gen, keep_candidates=keep_candidates)
         d = policy.decide(req, ctx)
@@ -56,7 +45,7 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
             b = a
         if keep_candidates:
             decisions.append((req, d))
-        # reserve capacity on the chosen queue(s); remember features for training
+        # reserve on the queues, save features for training
         stages = ([(a, "perc", 1, req.o1_ms), (b, "map", 2, req.o2_ms)] if req.has_o1
                   else [(a, "map", 1, req.o2_ms)])
         feats = {}
@@ -64,20 +53,20 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
             q = cluster.q(node, svc)
             if record_training:
                 f = q.features(st, work)
-                # two simple non-ML estimates, kept only to compare against ML
+                # 2 non-ML guesses, only to compare with
                 rule = f[0] * (q.recent_mean_service() or f[-1])
                 feats[st] = f + [rule, q.recent_mean_wait()]
         for node, svc, st, work in stages:
             cluster.q(node, svc).commit((req.rid, st), req.kind, work)
         sched = C.SCHEDULE_MS[d.kind]
         yield env.timeout(sched)
-        # 4) forward AP -> gateway -> backbone -> node A
+        # 4) forward to A
         fw = forward_ms(ap0, a, req.upload_kb)
         yield env.timeout(fw)
         rec.update(schedule=sched, forward=fw, A=a, B=b, split=(a != b),
                    predicted=d.predicted_ms, deadline_risk=d.deadline_risk,
                    sched_wall_us=d.wall_us, ap_submit=ap0)
-        # 5) O1 perception on A, inter-fog transfer, O2 coordination on B
+        # 5) O1 on A, transfer, O2 on B
         w1 = p1 = ifog = 0.0
         if req.has_o1:
             w1, p1 = yield env.process(cluster.q(a, "perc").execute(
@@ -89,7 +78,7 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
         w2, p2 = yield env.process(cluster.q(b, "map").execute(
             (req.rid, st2), req.o2_ms, req.noise_o2, workload.slowdown[b]))
         t_done_fog = env.now
-        # 6) return result to the robot's CURRENT access point
+        # 6) send result back, to wherever robot is now
         ap_r = workload.robot_ap(req.robot, env.now)
         ret = return_ms(b, ap_r, req.result_kb, workload.zone_population(ap_r, env.now),
                         req.access_down)
@@ -98,10 +87,10 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
         rec.update(wait1=w1, proc1=p1, inter_fog=ifog, wait2=w2, proc2=p2,
                    ret=ret, handover=ho, ap_return=ap_r)
         rec["e2e"] = env.now - req.t_gen
-        rec["completion"] = t_done_fog - (req.t_gen + C.SENSE_EDGE_MS)   # submission -> fog done
+        rec["completion"] = t_done_fog - (req.t_gen + C.SENSE_EDGE_MS)   # until fog finished
         rec["missed"] = rec["e2e"] > req.deadline_ms
         rows.append(rec)
-        # 7) feedback: actual waits become training data for the predictor
+        # 7) feedback, real waits -> training data
         if record_training:
             waits = {1: w1, 2: w2} if req.has_o1 else {1: w2}
             for node, svc, st, _ in stages:

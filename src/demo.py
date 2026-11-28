@@ -1,15 +1,9 @@
 """
-demo.py - shows the working procedure of the proposed scheduler, step by step.
-Good for the "program execution" screenshots in the report.
+demo.py - prints what the scheduler does step by step, for the screenshots
 
-Part 1: replays the hypothetical example of ass1 Table 3 through the same
-        select() function the scheduler uses, and checks that A->B (146 ms)
-        is chosen and is the only placement meeting the 160 ms deadline.
-Part 2: simulates the first 40 s of the "degraded" condition (30 robots,
-        burst traffic; node F2 is x3 slower from 20 s to 40 s) and
-        prints, for some real requests, every candidate placement with its
-        predicted latency components, the chosen placement p*, and then the
-        latency that was actually measured when the request was executed.
+part 1: table 3 example from ass1, should pick A->B (146 ms)
+part 2: runs first 40s of the degraded condition and prints candidates for a few requests,
+        what it chose, and what actually happened
 """
 import sys
 from pathlib import Path
@@ -28,7 +22,7 @@ def part1_table3():
     print("=" * 96)
     print("PART 1 - Replay of ass1 Table 3 (hypothetical numbers, deadline 160 ms)")
     print("=" * 96)
-    common = 10  # sensing, filtering, forwarding and scheduling (ass1 4.2)
+    common = 10  # sensing etc, from ass1 4.2
     rows = [("A", "A", 12, 47, 0, 135, 12), ("A", "B", 12, 47, 16, 45, 16), ("B", "B", 32, 95, 0, 45, 16)]
     cands = []
     for a, b, up, o1, inter, o2, ret in rows:
@@ -57,12 +51,12 @@ def part2_live(n_show=3):
     pred = WaitPredictor()
     print(f"waiting-time predictor: {'XGBoost model loaded' if pred.available else 'NOT found -> fallback'}")
     pol = LatencyAware(pred)
-    until = 40_000                              # simulate the first 40 s (F2 degraded from 20 s)
+    until = 40_000                              # only 40s, F2 gets slow at 20s
     out = run(wl, pol, keep_candidates=True, until=until)
     base = run(wl, NearestNode(), until=until)["log"].set_index("rid")
     log = out["log"].set_index("rid")
 
-    # show the first route requests issued during the burst window, plus one inventory request
+    # grab a few route requests from the burst + 1 inventory one
     picks = [(r, d) for r, d in out["decisions"] if r.kind == "route" and r.t_gen > 30_000
              and log.loc[r.rid].ap_submit == "AP2"][:n_show]
     picks += [(r, d) for r, d in out["decisions"] if r.kind == "inventory" and r.t_gen > 30_000

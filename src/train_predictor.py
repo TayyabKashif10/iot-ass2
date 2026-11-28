@@ -1,14 +1,10 @@
 """
-train_predictor.py - train the XGBoost waiting-time model (ass1 3.2 step 1)
-and compare it with two simple non-learned estimates:
-    queue length x recent mean service time   (rule-based)
-    recent observed average wait              (ass1 fallback)
+train_predictor.py - trains the xgboost wait model and compares to 2 simple guesses
+(queue len * mean service, and recent avg wait)
 
-The split is by seed: training seeds 101-102 train the model, seed 103 rows
-are held out for testing, so test queues come from unseen simulations.
+split by seed. 101,102 train, 103 test so the test is a simulation it hasnt seen
 
-Outputs: models/wait_xgb.json, results/predictor_metrics.json,
-         results/predictor_test.csv
+outputs: models/wait_xgb.json, results/predictor_metrics.json, results/predictor_test.csv
 """
 import json
 import sys
@@ -34,8 +30,7 @@ def metrics(y, p, w):
 
 def main():
     full = pd.read_csv(ROOT / "data" / "train.csv")
-    # round-1 model (before feedback) is always re-derived from the round-1 rows,
-    # the final model uses all rounds
+    # round 1 model only uses round 1 rows, final one uses everything
     for rnd in sorted(full["round"].unique()):
         fit(full[full["round"] <= rnd], int(rnd), final=(rnd == full["round"].max()))
 
@@ -57,7 +52,7 @@ def fit(df, rnd, final):
             k: float(v) for k, v in
             model.get_booster().get_score(importance_type="gain").items()},
     }
-    # map xgboost's f0, f1, ... names to readable ones if needed
+    # xgboost calls them f0, f1.. so rename
     imp = res["feature_importance_gain"]
     if imp and all(k.startswith("f") and k[1:].isdigit() for k in imp):
         res["feature_importance_gain"] = {FEATURES[int(k[1:])]: v for k, v in imp.items()}
@@ -65,7 +60,7 @@ def fit(df, rnd, final):
     MODEL_PATH.parent.mkdir(exist_ok=True)
     if final:
         model.get_booster().save_model(str(MODEL_PATH))
-    if rnd == 1:      # keep a copy of the round-1 model and metrics for the feedback analysis
+    if rnd == 1:      # keep round 1 copy to compare later
         model.get_booster().save_model(str(MODEL_PATH.with_name("wait_xgb_round1.json")))
     (ROOT / "results").mkdir(exist_ok=True)
     if final:

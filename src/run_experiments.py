@@ -1,11 +1,9 @@
 """
-run_experiments.py - run scenarios x policies x seeds on identical workloads.
+run_experiments.py - runs all scenarios x policies x seeds
 
-Outputs
-    results/raw/<traffic>_<fleet>_s<seed>_<policy>.csv.gz   per-request logs
-    results/runs.csv                                         one row of metrics per run
+writes results/raw/*.csv.gz (every request) and results/runs.csv (one row per run)
 
-Usage (from the project root):
+usage from project root:
     .venv\\Scripts\\python src\\run_experiments.py                    # everything
     .venv\\Scripts\\python src\\run_experiments.py --policies nearest  # baseline only
 """
@@ -103,7 +101,7 @@ def main():
                   f"miss={100*r['miss_rate']:5.1f}%", flush=True)
     order = ["condition", "traffic", "fleet", "policy", "seed"]
     df = pd.DataFrame(rows).sort_values(order)
-    # merge with existing results so that runs can be added incrementally
+    # keep old results so we can add runs later
     out = Path(a.out)
     if out.exists():
         old = pd.read_csv(out)

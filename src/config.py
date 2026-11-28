@@ -1,66 +1,62 @@
 """
-config.py - every scenario parameter lives here.
+config.py - all the numbers go here
 
-Time unit used throughout the code: milliseconds (ms).
-Sizes: kilobytes (KB). Bandwidth: megabits per second (Mbps).
-
-The numbers are illustrative (chosen to be plausible for a warehouse
-Wi-Fi + wired backbone + local fog servers), not measured from a real site.
+everything is in ms, sizes in KB, bandwidth in Mbps (dont mix them up!!)
+numbers are kinda made up, they just look reasonable for a warehouse. not measured
 """
 
 # ---------------------------------------------------------------------------
-# Warehouse geometry and Wi-Fi access points (3 APs, ass1 Table 4)
+# warehouse size + wifi APs (3 of them, from ass1 table 4)
 # ---------------------------------------------------------------------------
-WAREHOUSE_LENGTH_M = 90.0          # robots move along a 90 m main corridor
-ZONE_WIDTH_M = 30.0                # each AP covers one 30 m zone
+WAREHOUSE_LENGTH_M = 90.0          # one long corridor
+ZONE_WIDTH_M = 30.0                # 1 AP per zone
 ACCESS_POINTS = ["AP1", "AP2", "AP3"]
 
-ROBOT_SPEED_MPS = 1.5              # robot travel speed
-DWELL_S = (2.0, 8.0)               # pause at each pick location (uniform range, seconds)
+ROBOT_SPEED_MPS = 1.5              # how fast robots go
+DWELL_S = (2.0, 8.0)               # wait time at a pick spot, seconds
 
-# Wi-Fi link (shared by robots in the same zone -> contention)
-WIFI_THROUGHPUT_MBPS = 30.0        # effective per-AP throughput with 1 robot
-WIFI_CONTENTION_K = 20.0           # throughput / (1 + n_robots_in_zone / K)
-WIFI_ACCESS_DELAY_MS = 2.0         # mean channel-access + propagation delay (exp. distributed)
-HANDOVER_PENALTY_MS = 30.0         # extra delay if the robot changed AP before the result returns
+# wifi, robots in the same zone share it so it gets slower
+WIFI_THROUGHPUT_MBPS = 30.0        # speed with just 1 robot
+WIFI_CONTENTION_K = 20.0           # formula: throughput / (1 + n/K)
+WIFI_ACCESS_DELAY_MS = 2.0         # random delay, exponential
+HANDOVER_PENALTY_MS = 30.0         # extra penalty if robot switched AP while waiting
 
 # ---------------------------------------------------------------------------
-# Fog nodes (4 heterogeneous nodes, ass1 Table 4)
-#   perc_speed / map_speed : speed factor relative to a reference CPU (1.0)
-#   map_setup_ms          : setup cost if the map service is NOT preloaded
-#   home_ap               : AP whose zone this node serves (used by the baseline)
+# fog nodes, 4 of them
+#   perc_speed / map_speed : how fast vs normal cpu (1.0 = normal)
+#   map_setup_ms : extra time if map isnt preloaded
+#   home_ap : which AP its next to (baseline uses this)
 # ---------------------------------------------------------------------------
 FOG_NODES = {
     "F1": dict(perc_speed=1.0, map_speed=1.0, gpu=False, map_setup_ms=0.0,  home_ap="AP1"),
     "F2": dict(perc_speed=1.0, map_speed=1.0, gpu=False, map_setup_ms=0.0,  home_ap="AP2"),
     "F3": dict(perc_speed=0.7, map_speed=0.9, gpu=False, map_setup_ms=0.0,  home_ap="AP3"),
-    # GPU server in the server room: very fast perception, map service not
-    # preloaded (pays a setup cost each time it runs a coordination task)
+    # gpu box. super fast at perception but map isnt loaded so it pays setup every time
     "F4": dict(perc_speed=3.0, map_speed=1.2, gpu=True,  map_setup_ms=20.0, home_ap=None),
 }
 NODE_IDS = list(FOG_NODES)
 
-# Hidden background load on each node (other warehouse services sharing the
-# server).  A piecewise-constant slowdown factor that changes every ~8 s.
+# secret background load on nodes (other stuff running on them).
+# slowdown just jumps to a new value every ~8s
 SLOWDOWN_RANGE = (1.0, 1.8)
 SLOWDOWN_MEAN_PERIOD_MS = 8000.0
 
-# One-way wired delay AP -> fog node (ms): switching + propagation
+# wired delay from AP to node (ms), one way
 AP_TO_FOG_DELAY_MS = {
     "AP1": {"F1": 1.0, "F2": 3.0, "F3": 5.0, "F4": 4.0},
     "AP2": {"F1": 3.0, "F2": 1.0, "F3": 3.0, "F4": 3.0},
     "AP3": {"F1": 5.0, "F2": 3.0, "F3": 1.0, "F4": 4.0},
 }
 BACKBONE_MBPS = 1000.0
-INTER_FOG_DELAY_MS = 2.0           # base delay between any two fog nodes
-INTER_FOG_EXTRA_F4_MS = 1.0        # server room is one switch further away
+INTER_FOG_DELAY_MS = 2.0           # delay between any 2 nodes
+INTER_FOG_EXTRA_F4_MS = 1.0        # F4 is a bit further
 INTER_FOG_MBPS = 1000.0
 
 # ---------------------------------------------------------------------------
-# Request / task types (base mix; the heavy mix used by some conditions is below)
-#   route     : urgent obstruction report -> O1 perception + O2 route/map update
-#   inventory : routine inventory update  -> O2 only (light)
-# nominal_*_ms : processing time on a speed-1.0 node (before slowdown/noise)
+# task types (normal mix, heavy mix is further down)
+#   route : urgent obstacle thing -> needs O1 (perception) then O2 (map)
+#   inventory : just O2, small
+# nominal_*_ms = time on a speed 1.0 node, before slowdown and noise
 # ---------------------------------------------------------------------------
 TASK_TYPES = {
     "route": dict(prob=0.6, upload_kb=30.0, o1_ms=35.0, o1_result_kb=10.0,
@@ -68,47 +64,45 @@ TASK_TYPES = {
     "inventory": dict(prob=0.4, upload_kb=2.0, o1_ms=None, o1_result_kb=0.0,
                       o2_ms=6.0, result_kb=1.0, deadline_ms=400.0),
 }
-WORK_JITTER = (0.8, 1.2)           # per-request size variation (uniform factor)
-SERVICE_NOISE_SIGMA = 0.25         # lognormal noise on actual service time
+WORK_JITTER = (0.8, 1.2)           # random size wiggle per request
+SERVICE_NOISE_SIGMA = 0.25         # noise on service time (lognormal)
 
-SENSE_EDGE_MS = 5.0                # sensing + filtering + request preparation on robot
-SCHEDULE_MS = {"simple": 0.5, "proposed": 2.0}   # modelled T_schedule (Eq. 1)
+SENSE_EDGE_MS = 5.0                # robot side prep time
+SCHEDULE_MS = {"simple": 0.5, "proposed": 2.0}   # T_schedule from eq 1
 
 # ---------------------------------------------------------------------------
 # Traffic
 # ---------------------------------------------------------------------------
-REQUEST_RATE_PER_S = 0.6           # mean requests per robot per second
-FLEET_SIZES = [30, 50]             # evaluated fleet sizes
-TRAIN_FLEETS = [10, 30, 50]        # fleet sizes used to generate ML training data
+REQUEST_RATE_PER_S = 0.6           # requests / robot / sec
+FLEET_SIZES = [30, 50]             # fleet sizes we test
+TRAIN_FLEETS = [10, 30, 50]        # fleet sizes for training data
 TRAFFIC_MODES = ["normal", "burst"]
-# burst mode: a fraction of robots works in a busy aisle inside AP2's zone;
-# every BURST_PERIOD a blocked-aisle incident multiplies their request rate.
+# burst mode: some robots hang around AP2's zone, and every so often
+# an aisle gets blocked and they send way more requests
 HOTSPOT_FRACTION = 0.5
 HOTSPOT_ZONE = (30.0, 60.0)
 BURST_PERIOD_MS = 60000.0
 BURST_LENGTH_MS = 15000.0
 BURST_RATE_MULT = 2.0
 
-STATUS_PERIOD_MS = 1000.0          # node status report period (ass1 3.2: ~1 s)
+STATUS_PERIOD_MS = 1000.0          # status report every ~1s (ass1 3.2)
 
-SIM_DURATION_MS = 300_000.0        # 5 simulated minutes per run
-WARMUP_MS = 10_000.0               # requests generated before this are not measured
+SIM_DURATION_MS = 300_000.0        # 5 min per run
+WARMUP_MS = 10_000.0               # ignore first 10s, system is still warming up
 
 EVAL_SEEDS = [1, 2, 3, 4, 5]
-TRAIN_SEEDS = [101, 102, 103]      # 101-102 train the predictor, 103 is its test set
+TRAIN_SEEDS = [101, 102, 103]      # 101,102 for training, 103 for testing
 
 # ---------------------------------------------------------------------------
-# Operating conditions (ass1 Table 4: task mix, "overloaded/unavailable fog
-# nodes").  Each condition is a small set of overrides of the values above.
+# operating conditions (ass1 table 4). each one just overrides a few values from above
 # ---------------------------------------------------------------------------
-# degraded node: periodically a heavy background job (e.g. backup, re-indexing)
-# runs on one node and multiplies its slowdown.
+# degraded node: some heavy job (backup or whatever) slows one node down every now and then
 DEGRADED_NODE = None
 DEGRADE_PERIOD_MS = 60000.0
-DEGRADE_WINDOW_MS = (20000.0, 40000.0)   # active part of each period
+DEGRADE_WINDOW_MS = (20000.0, 40000.0)   # when its active in each period
 DEGRADE_MULT = 3.0
-# node failure: node unreachable for new tasks during a time window
-# (already-queued tasks still drain, as for a node taken out for maintenance)
+# node failure: node cant take new tasks for a while
+# (stuff already in the queue still finishes)
 FAILED_NODE = None
 FAIL_WINDOW_MS = (100_000.0, 200_000.0)
 
@@ -117,26 +111,26 @@ HEAVY_TASK_TYPES = {
                   o2_ms=25.0, result_kb=4.0, deadline_ms=150.0),
     "inventory": dict(prob=0.35, upload_kb=2.0, o1_ms=None, o1_result_kb=0.0,
                       o2_ms=6.0, result_kb=1.0, deadline_ms=400.0),
-    # heavy LiDAR scan -> 3-D obstacle model (O1) -> local map rebuild (O2)
+    # big lidar scan, heavy for both O1 and O2
     "remap": dict(prob=0.10, upload_kb=120.0, o1_ms=120.0, o1_result_kb=40.0,
                   o2_ms=60.0, result_kb=20.0, deadline_ms=400.0),
 }
 
 CONDITIONS = {
-    "heavy_mix": {"TASK_TYPES": HEAVY_TASK_TYPES},                 # 10 % heavy LiDAR remap jobs
-    "degraded": {"DEGRADED_NODE": "F2"},                           # F2 x3 slower 20 s of every 60 s
-    "failure": {"FAILED_NODE": "F2"},                              # F2 down from 100 s to 200 s
-    "complex": {"TASK_TYPES": HEAVY_TASK_TYPES,                    # all of the above combined
+    "heavy_mix": {"TASK_TYPES": HEAVY_TASK_TYPES},                 # 10% heavy remap jobs
+    "degraded": {"DEGRADED_NODE": "F2"},                           # F2 3x slower for 20s out of every 60s
+    "failure": {"FAILED_NODE": "F2"},                              # F2 down from 100s to 200s
+    "complex": {"TASK_TYPES": HEAVY_TASK_TYPES,                    # everything at once
                 "DEGRADED_NODE": "F3", "FAILED_NODE": "F2"},
 }
-TRAIN_CONDITIONS = ["heavy_mix", "degraded", "failure"]  # "complex" is never seen in training
+TRAIN_CONDITIONS = ["heavy_mix", "degraded", "failure"]  # complex is NOT in training on purpose
 
 _BASE = {k: globals()[k] for k in ("TASK_TYPES", "DEGRADED_NODE", "FAILED_NODE")}
 CONDITION = None
 
 
 def apply_condition(name):
-    """Set the module-level parameters for one operating condition."""
+    # switch the globals to the chosen condition
     g = globals()
     g.update(_BASE)
     g.update(CONDITIONS[name])
