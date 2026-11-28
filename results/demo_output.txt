@@ -1,0 +1,68 @@
+================================================================================================
+PART 1 - Replay of ass1 Table 3 (hypothetical numbers, deadline 160 ms)
+================================================================================================
+placement   upload    O1  inter-fog    O2  return   total  meets 160 ms?
+A -> A          12    47          0   135      12     216  no
+A -> B          12    47         16    45      16     146  yes
+B -> B          32    95          0    45      16     198  no
+
+scheduler picks p* = A -> B (146 ms), deadline risk = False
+improvement vs running both stages on A = (216 - 146) / 216 = 32.4 %
+check passed: matches ass1 (A -> B, 146 ms, 32.4 %)
+
+================================================================================================
+PART 2 - Live scheduling decisions (condition 'degraded', 30 robots, burst traffic, seed 1)
+         node F2 (serving the busy aisle) is x3 slower between 20 s and 40 s
+================================================================================================
+waiting-time predictor: XGBoost model loaded
+------------------------------------------------------------------------------------------------
+request #544  robot 19  type=route  t=30.72 s  AP=AP2  deadline=150 ms
+placement  elapsed   fwd  wait1  proc1  inter  wait2  proc2 return handov   TOTAL
+F4->F1        27.1   3.2    0.0   18.0    3.1    0.0   25.0    7.4    0.0    85.9  <- p*
+F4->F3        27.1   3.2    0.0   18.0    3.1    0.0   30.6    7.4    0.0    91.5
+F4->F4        27.1   3.2    0.0   18.0    0.0    0.5   61.0    7.4    0.0   119.2
+F1->F1        27.1   3.2    0.1   55.1    0.0    0.0   25.0    7.4    0.0   120.0
+F3->F1        27.1   3.2    0.9   57.9    2.1    0.0   25.0    7.4    0.0   125.6
+F1->F3        27.1   3.2    0.1   55.1    2.1    0.0   30.6    7.4    0.0   127.6
+... 10 more candidates (worst: F2->F2 180.0 ms)
+decision: F4 -> F1  predicted 85.9 ms  deadline risk=False  (decision computed in 661 us)
+executed: measured end-to-end = 78.9 ms  [sense 5.0 + upload 22.1 + sched 2.0 + fwd 3.2 + wait1 0.0 + O1 18.3 + inter 3.1 + wait2 0.0 + O2 19.2 + return 5.9 + handover 0.0]
+baseline (nearest node F2) for the SAME request: 2252.1 ms (wait1 2028.9, O1 134.9, wait2 0.0, O2 55.6)
+------------------------------------------------------------------------------------------------
+request #548  robot 27  type=route  t=31.08 s  AP=AP2  deadline=150 ms
+placement  elapsed   fwd  wait1  proc1  inter  wait2  proc2 return handov   TOTAL
+F4->F1        22.8   3.2    0.0   15.8    3.1    0.0   27.0    7.3    0.0    81.2  <- p*
+F4->F3        22.8   3.2    0.0   15.8    3.1    0.0   32.0    7.3    0.0    86.2
+F1->F1        22.8   3.2    0.1   46.5    0.0    0.0   27.0    7.3    0.0   109.0
+F4->F4        22.8   3.2    0.0   15.8    0.0    0.5   62.3    7.3    0.0   114.0
+F3->F1        22.8   3.2    0.9   48.8    2.1    0.0   27.0    7.3    0.0   114.2
+F1->F3        22.8   3.2    0.1   46.5    2.1    0.0   32.0    7.3    0.0   116.0
+... 10 more candidates (worst: F2->F2 168.5 ms)
+decision: F4 -> F1  predicted 81.2 ms  deadline risk=False  (decision computed in 673 us)
+executed: measured end-to-end = 86.6 ms  [sense 5.0 + upload 17.8 + sched 2.0 + fwd 3.2 + wait1 0.0 + O1 12.3 + inter 3.1 + wait2 0.0 + O2 37.1 + return 6.0 + handover 0.0]
+baseline (nearest node F2) for the SAME request: 2029.8 ms (wait1 1803.3, O1 90.5, wait2 0.0, O2 107.3)
+------------------------------------------------------------------------------------------------
+request #549  robot 25  type=route  t=31.11 s  AP=AP2  deadline=150 ms
+placement  elapsed   fwd  wait1  proc1  inter  wait2  proc2 return handov   TOTAL
+F4->F1        28.7   3.2    0.0   19.0    3.1    4.3   26.9    7.3    0.0    94.5  <- p*
+F4->F3        28.7   3.2    0.0   19.0    3.1    0.0   31.9    7.3    0.0    95.3
+F4->F4        28.7   3.2    0.0   19.0    0.0    0.5   62.1    7.3    0.0   122.8
+F1->F1        28.7   3.2    0.1   55.4    0.0    4.3   26.9    7.3    0.0   127.9
+F1->F3        28.7   3.2    0.1   55.4    2.1    0.0   31.9    7.3    0.0   130.8
+F3->F3        28.7   3.2    0.9   58.2    0.0    0.0   31.9    7.3    0.0   132.2
+... 10 more candidates (worst: F2->F2 184.5 ms)
+decision: F4 -> F1  predicted 94.5 ms  deadline risk=False  (decision computed in 657 us)
+executed: measured end-to-end = 92.1 ms  [sense 5.0 + upload 23.7 + sched 2.0 + fwd 3.2 + wait1 0.0 + O1 18.6 + inter 3.1 + wait2 2.8 + O2 24.5 + return 9.1 + handover 0.0]
+baseline (nearest node F2) for the SAME request: 2111.6 ms (wait1 1865.8, O1 137.4, wait2 0.0, O2 70.7)
+------------------------------------------------------------------------------------------------
+request #541  robot 4  type=inventory  t=30.24 s  AP=AP2  deadline=400 ms
+placement  elapsed   fwd  wait1  proc1  inter  wait2  proc2 return handov   TOTAL
+F1->F1        13.8   3.0    0.0    0.0    0.0    0.0    6.3    5.6    0.0    30.7  <- p*
+F3->F3        13.8   3.0    0.0    0.0    0.0    0.0    8.1    5.6    0.0    32.5
+F2->F2        13.8   1.0    0.0    0.0    0.0    0.5   19.7    3.6    0.0    40.7
+F4->F4        13.8   3.0    0.0    0.0    0.0    0.2   38.6    5.6    0.0    63.2
+decision: F1 -> F1  predicted 30.7 ms  deadline risk=False  (decision computed in 567 us)
+executed: measured end-to-end = 30.6 ms  [sense 5.0 + upload 8.8 + sched 2.0 + fwd 3.0 + wait1 0.0 + O1 0.0 + inter 0.0 + wait2 0.0 + O2 7.9 + return 3.9 + handover 0.0]
+baseline (nearest node F2) for the SAME request: 112.7 ms (wait1 0.0, O1 0.0, wait2 68.1, O2 27.4)
+------------------------------------------------------------------------------------------------
+over these 40 s: proposed mean 63.6 ms vs nearest-node 679.3 ms  -> 90.6 % lower

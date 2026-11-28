@@ -1,0 +1,33 @@
+{
+  "xgboost": {
+    "MAE_ms": 44.13222336917363,
+    "RMSE_ms": 384.36857980629696,
+    "R2": 0.95871052357192
+  },
+  "rule_queue_len_x_mean_service": {
+    "MAE_ms": 238.80012283223303,
+    "RMSE_ms": 1277.8062018594803,
+    "R2": 0.5436756950015929
+  },
+  "fallback_recent_mean_wait": {
+    "MAE_ms": 74.52371848073156,
+    "RMSE_ms": 539.7385764062684,
+    "R2": 0.9185838547737994
+  },
+  "n_train": 465165,
+  "n_test": 233621,
+  "feature_importance_gain": {
+    "n_jobs": 427666592.0,
+    "n_route": 657550208.0,
+    "n_inventory": 970784.0,
+    "work_ms": 4050727680.0,
+    "slowdown_recent": 94734816.0,
+    "util_reported": 308199808.0,
+    "arrivals_1s": 18960492.0,
+    "speed": 746849.5,
+    "is_map": 8250540544.0,
+    "stage": 422058880.0,
+    "n_remap": 258819168.0,
+    "job_nominal_ms": 279107584.0
+  }
+}
