@@ -1,14 +1,14 @@
 """
-dynamic_load.py - time-varying load on the fog nodes (ass3 requirement 2)
+dynamic_load.py - time-varying load on the fog nodes (dynamic load scenarios)
 
-ass2 already has a hidden slowdown per node (workload.SlowdownProfile, 1.0-1.8, changes every ~8 s).
+the base workload already has a hidden slowdown per node (workload.SlowdownProfile, 1.0-1.8, changes every ~8 s).
 here we multiply it with a load factor from 3 kinds of events:
     random_bg : background tasks arrive at random (poisson), each one adds +1.0 while it runs
     sudden    : a random node suddenly gets x3-x5 slower for 8-20 s
     gradual   : a random node ramps up to x4 over 15 s, holds 10 s, ramps down in 5 s
 
 everything is piecewise constant, so the engine can integrate the work exactly (next_change()).
-events use their own rng [seed, 777, k] -> the ass2 workload itself is exactly the same as in ass2,
+events use their own rng [seed, 777, k] -> the base workload itself is exactly the same as without dynamic load,
 and every approach sees the same load (common random numbers)
 """
 from bisect import bisect_right
@@ -21,7 +21,7 @@ from workload import make_workload
 
 
 class DynamicLoadProfile:
-    # base ass2 slowdown x load factor, with next_change() for the progressive engine
+    # base slowdown x load factor, with next_change() for the progressive engine
 
     def __init__(self, base, times, factors):
         self.base = base
@@ -134,7 +134,7 @@ def factor_steps(node, bg, mult):
 
 
 def make_dynamic_workload(n_robots, traffic, seed, scenario, duration_ms=C.SIM_DURATION_MS):
-    # the normal ass2 workload, then wrap each node's slowdown with the dynamic load
+    # the normal base workload, then wrap each node's slowdown with the dynamic load
     wl = make_workload(n_robots, traffic, seed, duration_ms)
     bg, mult = make_load_events(seed, scenario, duration_ms + 60_000.0)
     for node in C.NODE_IDS:

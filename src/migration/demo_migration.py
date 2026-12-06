@@ -63,12 +63,12 @@ def main():
               ", ".join(f"[{s/1000:.1f}-{e/1000:.1f} s]" for s, e in bg[:4]) + (" ..." if len(bg) > 4 else ""))
         if sud:
             print(f"    spikes/holds: " + ", ".join(f"x{m:.1f} [{s/1000:.1f}-{e/1000:.1f} s]" for s, e, m in sud[:5]))
-    print("load factor multiplies the ass2 hidden slowdown (1.0-1.8). same events for every approach.\n")
+    print("load factor multiplies the base hidden slowdown (1.0-1.8). same events for every approach.\n")
 
     # ---- pick a migration to explain: a running remap/route task, after warm-up -----------------
     E = ext.migrator.events
     # ... on a node that really is overloaded (ground-truth load factor >= 2), for the explanation
-    # and placed the same way by the ass2 scheduler in the no-migration run, so the comparison is like for like
+    # and placed the same way by the latency-aware scheduler in the no-migration run, so the comparison is like for like
     # (the outcome is NOT used to choose; the share of migrations that helped is in results/migration/summary.md)
     nl = runs["none"][0]
     real = [e for e in E if e["phase"] == "running" and e["t"] > 15_000
@@ -115,7 +115,7 @@ def main():
 
     # ---- part 4 ---------------------------------------------------------------------------
     header("PART 4 - Migration procedure and outcome")
-    print(f"1. reserve on {pick['dst']} (the ass2 scheduler sees it at once)  2. freeze (interrupt, progress kept)")
+    print(f"1. reserve on {pick['dst']} (the placement scheduler sees it at once)  2. freeze (interrupt, progress kept)")
     print(f"3. checkpoint {pick['ckpt']:.1f} ms  4. transfer {pick['size_kb']:.0f} KB (input + state) "
           f"{node}->{pick['dst']} {pick['transfer']:.2f} ms  5. restore {pick['restore']:.1f} ms, continue the remaining "
           f"{100*(1-pick['progress']):.0f} %")
@@ -127,7 +127,7 @@ def main():
     none, basic = runs["none"][0].loc[pick["rid"]], runs["basic"][0].loc[pick["rid"]]
     print(f"request #{pick['rid']} end-to-end: proposed migration {req.e2e:.1f} ms (migration delay {req.mig_delay:.1f} ms,"
           f" path {req.mig_path})")
-    print(f"   SAME request, no migration (ass2 only): {none.e2e:.1f} ms  |  basic migration: {basic.e2e:.1f} ms"
+    print(f"   SAME request, no migration (static placement): {none.e2e:.1f} ms  |  basic migration: {basic.e2e:.1f} ms"
           f"  |  deadline {req.deadline:.0f} ms")
 
     # ---- part 5 ---------------------------------------------------------------------------
@@ -170,7 +170,7 @@ def main():
         ax.barh(y, r.ret + r.handover, left=r.e2e - r.ret - r.handover, color=cols["net"])
         ax.text(r.e2e + 3, y, f"{r.e2e:.0f} ms", va="center", fontsize=9)
     ax.axvline(req.deadline, color="#666666", ls="--", lw=0.9)
-    ax.set_yticks([0, 1], ["no migration\n(ass2 only)", "proposed\nmigration"])
+    ax.set_yticks([0, 1], ["no migration\n(static placement)", "proposed\nmigration"])
     ax.set_xlabel("time since the request was generated (ms)")
     for k, nm in [("net", "network/edge"), ("wait", "queue wait"), ("proc", "processing"), ("mig", "migration")]:
         ax.barh(0, 0, color=cols[k], label=nm)
@@ -179,7 +179,7 @@ def main():
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     fig.savefig(FIG / "m05_migration_gantt.png", dpi=160, bbox_inches="tight")
-    print(f"\nfigure saved: {FIG / 'm05_migration_gantt.png'}")
+    print(f"\nfigure saved: {(FIG / 'm05_migration_gantt.png').relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

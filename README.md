@@ -1,4 +1,4 @@
-# CS335 Assignment 2: Latency-aware fog scheduling
+# Latency-aware fog scheduling
 
 Start here: [docs/00_README.md](docs/00_README.md). It has the headline result (68.2 % average latency reduction vs the nearest-node baseline), the document index and the commands to reproduce.
 
@@ -8,4 +8,4 @@ Start here: [docs/00_README.md](docs/00_README.md). It has the headline result (
 - `data/`, `models/`: ML training data and trained XGBoost models
 - `pipeline.sh`: runs everything from scratch
 
-**Assignment 3 (latency-aware task migration):** an extension module in `src/migration/`, with its own docs in [docs/migration/00_README.md](docs/migration/00_README.md). `pipeline_migration.sh` runs it (it needs the A2 model in `models/`).
+**Latency-aware task migration:** an extension module in `src/migration/`, with its own docs in [docs/migration/00_README.md](docs/migration/00_README.md). `pipeline_migration.sh` runs it (it needs the XGBoost wait model in `models/`).

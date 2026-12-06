@@ -1,6 +1,6 @@
-# CS335 Assignment 2: Latency-Aware Fog Scheduling (Python implementation)
+# Latency-Aware Fog Scheduling (Python implementation)
 
-This folder documents the implementation of the scheduler proposed in Assignment 1, *Predictive, Mobility-Aware Fog Scheduling for Autonomous Warehouse Robot Fleets* (`ass1.pdf`). The PDF report can be written from these files.
+This folder documents the implementation of the *Predictive, Mobility-Aware Fog Scheduling for Autonomous Warehouse Robot Fleets* technique. The PDF report can be written from these files.
 
 ## The answer: how much did the optimization help?
 
@@ -8,7 +8,7 @@ This folder documents the implementation of the scheduler proposed in Assignment
 
 | Compared with | Mean-latency reduction (average of 16 cases) |
 |---|---|
-| **Nearest node** (the baseline of Assignment 1) | **68.2 %** (p95 latency: **78.3 %**) |
+| **Nearest node** (the proximity baseline) | **68.2 %** (p95 latency: **78.3 %**) |
 | Round robin | 36.6 % |
 | Least loaded (the strongest simple alternative) | 23.3 % |
 
@@ -41,7 +41,7 @@ This folder documents the implementation of the scheduler proposed in Assignment
 
 | File | Contents (maps to the report section) |
 |---|---|
-| `01_technique_summary.md` | Brief summary of the Assignment-1 technique |
+| `01_technique_summary.md` | Brief summary of the predictive, mobility-aware scheduling technique |
 | `02_implementation.md` | Python implementation, module by module, and the working procedure |
 | `03_baseline.md` | Baseline definition and baseline results (established first) |
 | `04_proposed.md` | Proposed scheduler, ML predictor training (two rounds), Table 3 replay, live demo |
@@ -51,7 +51,7 @@ This folder documents the implementation of the scheduler proposed in Assignment
 | `figures/` | 13 figures (PNG, 160 dpi) |
 | `../results/summary.md` | Auto-generated tables (the source of every number here) |
 
-## How to reproduce (from the project root `e:\courses\iot\ass2`)
+## How to reproduce (from the project root)
 
 ```bash
 python -m venv .venv

@@ -7,8 +7,8 @@ what happens to one request:
 
 every part is logged so e2e = sum of the parts
 
-ass3: run(..., extension=obj) plugs in the migration module (src/migration/).
-extension=None (default) = exactly the ass2 code path, nothing changes.
+migration: run(..., extension=obj) plugs in the migration module (src/migration/).
+extension=None (default) = exactly the static-placement code path, nothing changes.
 the extension needs: make_cluster(env, seed, workload), start(env, cluster, workload, policy),
 execute_stage(...) -> (wait, proc, final_node), annotate(rec, req)
 """
@@ -79,7 +79,7 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
             if ext is None:
                 w1, p1 = yield env.process(cluster.q(a, "perc").execute(
                     (req.rid, 1), req.o1_ms, req.noise_o1, workload.slowdown[a]))
-            else:   # ass3: stage can be migrated, a = node where O1 actually finished
+            else:   # migration: stage can be migrated, a = node where O1 actually finished
                 w1, p1, a = yield env.process(ext.execute_stage(
                     req, (req.rid, 1), a, "perc", req.o1_ms, req.noise_o1, next_node=b, ap0=ap0))
             ifog = inter_fog_ms(a, b, req.o1_result_kb)
@@ -88,7 +88,7 @@ def run(workload, policy, record_training=False, keep_candidates=False, until=No
         if ext is None:
             w2, p2 = yield env.process(cluster.q(b, "map").execute(
                 (req.rid, st2), req.o2_ms, req.noise_o2, workload.slowdown[b]))
-        else:       # ass3: b = node where O2 actually finished
+        else:       # migration: b = node where O2 actually finished
             w2, p2, b = yield env.process(ext.execute_stage(
                 req, (req.rid, st2), b, "map", req.o2_ms, req.noise_o2, next_node=None, ap0=ap0))
         t_done_fog = env.now

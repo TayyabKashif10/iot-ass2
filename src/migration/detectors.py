@@ -1,5 +1,5 @@
 """
-detectors.py - when is a node overloaded? (ass3 requirement 3)
+detectors.py - when is a node overloaded? (overload detection)
 
 ThresholdDetector (basic): looks at the latest sample only, no smoothing, no trend
     node overloaded  if  raw efficiency < 0.5 in this window

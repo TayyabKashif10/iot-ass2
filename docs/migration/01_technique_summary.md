@@ -1,23 +1,23 @@
 # 1. Summary of the proposed migration technique
 
-## 1.1 Problem it adds to Assignment 2
+## 1.1 Problem it addresses in static placement
 
-In Assignment 2 the latency-aware scheduler (`LatencyAware`, ass2 doc 04) chooses a placement **once**, when the request arrives. It picks a node A for O1 (perception) and a node B for O2 (coordination), using the node conditions at that moment. The task then stays where it was put.
+In the static-placement system, the latency-aware scheduler (`LatencyAware`, `../04_proposed.md`) chooses a placement **once**, when the request arrives. It picks a node A for O1 (perception) and a node B for O2 (coordination), using the node conditions at that moment. The task then stays where it was put.
 
 In a real fog cluster, node conditions change while a task is queued or executing. A background batch job starts, a load spike hits, a queue builds up, and the node that was the best choice becomes overloaded. Its effective processing rate drops, and every task already on it slows down.
 
-The A2 scheduler only learns that a node became slow from jobs that *finish* there. It therefore keeps placing new work on the node for a while, and it can do nothing for the tasks already on it.
+The placement scheduler only learns that a node became slow from jobs that *finish* there. It therefore keeps placing new work on the node for a while, and it can do nothing for the tasks already on it.
 
-The **migration module** is an *added layer*. The A2 scheduler still makes every initial placement. The module then watches the nodes while tasks run. When a node becomes overloaded, it decides for each affected task whether moving it pays off. If so, it moves the task, with its state, to the next-best node, where it finishes.
+The **migration module** is an *added layer*. The placement scheduler still makes every initial placement. The module then watches the nodes while tasks run. When a node becomes overloaded, it decides for each affected task whether moving it pays off. If so, it moves the task, with its state, to the next-best node, where it finishes.
 
 ```
-                    ┌──────── Assignment 2 (unchanged) ────────┐   ┌────────── Assignment 3 (added) ──────────┐
+                    ┌────── static placement (unchanged) ──────┐   ┌──────── migration module (added) ────────┐
 request ──► sense ──► upload ──► LatencyAware picks (A, B) ──►  O1 on A ──► O2 on B ──► return to robot
                                                                  ▲             ▲
                                     every Δt:  monitor ──► detect overload ──► stay or move? ──► migrate
 ```
 
-## 1.2 Node monitoring and overload detection (requirement 3)
+## 1.2 Node monitoring and overload detection
 
 Every **Δt = 25 ms** the monitor samples each node and each of its two service queues:
 
@@ -45,9 +45,9 @@ The detector is deliberately only a *trigger*. Whether a task is actually moved 
 
 **Basic detector (`ThresholdDetector`)**, used by the basic migration approach: it uses the latest raw sample only, with no smoothing, trend or hysteresis. A node is overloaded if `ε_raw < 0.5`, and a queue if `u ≥ 0.9` and `n ≥ 3`.
 
-## 1.3 Migration decision and next-best-node selection (requirement 4)
+## 1.3 Migration decision and next-best-node selection
 
-For every task present on an overloaded queue (waiting or running, back of the queue first), the migrator compares the remaining latency of *staying* with that of *moving* to each candidate node `n`. The A2 latency model (Eq. 1) is reused for every term:
+For every task present on an overloaded queue (waiting or running, back of the queue first), the migrator compares the remaining latency of *staying* with that of *moving* to each candidate node `n`. The end-to-end latency model (Eq. 1) is reused for every term:
 
 ```
 T_stay      = ahead_c / ε_c + left / ε_c + down(c)                                          (M1)
@@ -68,13 +68,13 @@ The terms of these equations:
 - `R`: the task's remaining work.
 - `ahead_c`: the work of the tasks before it on its current node c.
 - `left`: its own remaining time.
-- `W_n`: the predicted wait at the candidate. It is the maximum of the **A2 XGBoost wait predictor** (`LatencyAware._waits`, with the reservation already counted) and the candidate's current backlog.
+- `W_n`: the predicted wait at the candidate. It is the maximum of the **XGBoost wait predictor** (`LatencyAware._waits`, with the reservation already counted) and the candidate's current backlog.
 - `setup_n`: the setup cost on the target. The F4 map service is not preloaded and pays 20 ms again.
 - `down(·)`: the downstream cost.
   - For **O1**, the transfer of its result to the O2 node B.
-  - For the **last stage**, the return to the robot's **predicted** AP plus any handover (the A2 mobility model, `LatencyAware._return_estimate`).
+  - For the **last stage**, the return to the robot's **predicted** AP plus any handover (the mobility model, `LatencyAware._return_estimate`).
 
-How this covers every criterion that requirement 4 asks for:
+How the cost covers every selection criterion:
 
 | Required criterion | Where it enters |
 |---|---|
@@ -95,18 +95,18 @@ The **margin** in M5 (15 % or 8 ms) stops migrations whose predicted gain is wit
 
 ## 1.4 Migration procedure
 
-1. **Reserve:** the task's A2 reservation (`Job`) moves from the source queue to the target at once. Later decisions, by the migrator and by the A2 scheduler, already see it.
+1. **Reserve:** the task's reservation (`Job`) moves from the source queue to the target at once. Later decisions, by the migrator and by the placement scheduler, already see it.
 2. **Freeze:** the task's execution is interrupted. A *waiting* task leaves the queue. A *running* task keeps its progress (checkpoint, no lost work), and the worker is released.
 3. **Checkpoint:** `T_ckpt` = 1.5 ms, for running tasks only.
 4. **Transfer:** input data plus state over the inter-fog link (Eq. 2).
 5. **Restore:** `T_restore` = 1.0 ms for a running task, or 0.3 ms re-admission for a waiting task. The task then joins the target queue and continues with its remaining work.
 6. **Continue:** downstream steps use the final node. The O1 result goes from the new node to B, and the result returns from the node where O2 finished.
 
-The latency identity of A2 is extended: **`e2e = sense + upload + schedule + forward + wait1 + proc1 + inter_fog + wait2 + proc2 + return + handover + migration delay`**. Migration delay = checkpoint + transfer + restore. It is included in every reported latency.
+The end-to-end latency identity is extended: **`e2e = sense + upload + schedule + forward + wait1 + proc1 + inter_fog + wait2 + proc2 + return + handover + migration delay`**. Migration delay = checkpoint + transfer + restore. It is included in every reported latency.
 
-## 1.5 Dynamic load (requirement 2)
+## 1.5 Dynamic load
 
-Each node's hidden A2 slowdown (×1.0–1.8, changing every ~8 s) is multiplied by a **load factor** made of three event types. They are generated from a fixed seed (`[seed, 777, k]`), separately from the A2 workload, so robots, requests and the base slowdown are exactly as in A2. Every approach sees the same load.
+Each node's hidden base slowdown (×1.0–1.8, changing every ~8 s) is multiplied by a **load factor** made of three event types. They are generated from a fixed seed (`[seed, 777, k]`), separately from the base workload, so robots, requests and the base slowdown are exactly as in the static-placement experiments. Every approach sees the same load.
 
 | Scenario | Events |
 |---|---|
@@ -116,4 +116,4 @@ Each node's hidden A2 slowdown (×1.0–1.8, changing every ~8 s) is multiplied 
 | `mixed` | all three together. Overlapping events multiply, so the total load factor is capped at ×8: a node never drops below 1/8 of its capacity |
 | `static` (reference) | no dynamic load: measures the headroom, and checks that migration does no harm when nothing happens |
 
-These changes are short and sharp on purpose. Changes that are faster than the A2 scheduler's feedback are what catches already-placed tasks. Slow changes are handled well by A2 alone, because it simply stops placing work on the slow node (see 04 §4.5).
+These changes are short and sharp on purpose. Changes that are faster than the placement scheduler's feedback are what catches already-placed tasks. Slow changes are handled well by static placement alone, because it simply stops placing work on the slow node (see 04 §4.5).

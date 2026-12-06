@@ -3,8 +3,8 @@
 ## 2.1 Approach and tools
 
 - **Language:** Python 3.11, in a local virtual environment (`.venv`). The pinned dependencies in `requirements.txt` are simpy 4.1.2, numpy, pandas, matplotlib, xgboost 3.2.0 and scikit-learn.
-- **Simulator:** a discrete-event simulation of the warehouse IoT system, written with **SimPy**. Ass1 §6 suggested iFogSim2, a Java simulator. We implemented the equivalent model directly in Python for three reasons:
-  1. The assignment requires a Python implementation.
+- **Simulator:** a discrete-event simulation of the warehouse IoT system, written with **SimPy**. iFogSim2, a Java simulator, was the obvious alternative. We implemented the equivalent model directly in Python for three reasons:
+  1. The implementation had to be in Python.
   2. It avoids a Java build and a cross-language data pipeline.
   3. The same simulator produces the ML training data, just as iFogSim2 would have.
 
@@ -31,7 +31,7 @@
 
 ## 2.3 System model used in the simulation
 
-**Infrastructure (ass1 Table 4: 3 APs, 4 heterogeneous fog nodes):**
+**Infrastructure:**
 
 | Node | Perception speed | Map speed | Notes | Nearest for |
 |---|---|---|---|---|
@@ -57,11 +57,11 @@
 
 Nominal work is the time on a speed-1.0 node. Each request's work varies by ×0.8–1.2, and its actual service time is `work / speed × slowdown(t) × lognormal noise (σ = 0.25)`. Sensing and edge preparation take 5 ms.
 
-**Traffic:** 0.6 requests/s per robot, with fleets of 30 and 50 robots (ass1 Table 4).
+**Traffic:** 0.6 requests/s per robot, with fleets of 30 and 50 robots.
 - *normal*: robots roam the whole corridor.
-- *burst* ("bursts near a busy aisle", ass1 Table 4): 50 % of the robots work inside AP2's zone. Every 60 s, a 15 s blocked-aisle incident doubles their request rate.
+- *burst* ("bursts near a busy aisle"): 50 % of the robots work inside AP2's zone. Every 60 s, a 15 s blocked-aisle incident doubles their request rate.
 
-**Operating conditions** (ass1 Table 4: task mix, "overloaded/unavailable fog nodes"). Each is a small set of parameter overrides in `config.CONDITIONS`:
+**Operating conditions**. Each is a small set of parameter overrides in `config.CONDITIONS`:
 
 | Condition | Definition |
 |---|---|
@@ -74,7 +74,7 @@ Nominal work is the time on a speed-1.0 node. Each request's work varies by ×0.
 
 **Scheduling cost (T_schedule):** modelled as 2 ms for the proposed scheduler and 0.5 ms for the simple baselines. The proposed scheduler's real Python decision time was measured at about 0.8–0.9 ms (see 05).
 
-## 2.4 Working procedure of one request (ass1 §5.3, implemented in `simulator.py` and `policies.py`)
+## 2.4 Working procedure of one request
 
 1. **Monitor:** every fog service keeps its committed jobs, its last 10 service ratios and waits, and a utilisation figure reported every 1 s (`environment.ServiceQueue`).
 2. **Receive request:** the robot spends 5 ms on sensing and edge preparation, then uploads over the Wi-Fi of its *current* AP, with contention from the robots in that zone.

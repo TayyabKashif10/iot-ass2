@@ -1,20 +1,20 @@
 """
-mig_config.py - all the numbers for the ass3 migration module go here
+mig_config.py - all the numbers for the task migration module go here
 
-same units as ass2: ms, KB, Mbps. ass2's config.py is NOT changed, we only read from it
-(and pick the base operating condition with C.apply_condition like ass2 does)
+same units as config.py: ms, KB, Mbps. config.py is NOT changed, we only read from it
+(and pick the base operating condition with C.apply_condition like run_experiments does)
 """
 
 # ---------------------------------------------------------------------------
-# base system: ass2 condition the migration scenarios run on top of
+# base system: operating condition the migration scenarios run on top of
 # heavy_mix = 10 % big remap jobs (120 ms O1), the long tasks are the ones that get hit
 # by an overload while running so migration matters most there
 # ---------------------------------------------------------------------------
 BASE_CONDITION = "heavy_mix"
-INITIAL_POLICY = "proposed"          # initial placement = ass2 technique (requirement 1)
+INITIAL_POLICY = "proposed"          # initial placement = latency-aware scheduler (LatencyAware)
 
 # ---------------------------------------------------------------------------
-# monitoring (requirement 3)
+# monitoring + overload detection
 # ---------------------------------------------------------------------------
 DT_MONITOR_MS = 25.0                 # monitor every 25 ms (tasks take ~10-200 ms)
 DT_SWEEP_MS = [10.0, 25.0, 50.0, 100.0, 200.0]
@@ -40,7 +40,7 @@ BASIC_QLEN = 3
 BASIC_EFF = 0.5
 
 # ---------------------------------------------------------------------------
-# migration decision + next-best-node selection (requirement 4)
+# migration decision + next-best-node selection
 # ---------------------------------------------------------------------------
 KAPPA = 1.0                          # stability penalty weight: cost * (1 + kappa * risk)
 RISK_W_EFF = 0.5                     # risk = a*(1-eff)/(1-theta) + b*decline + c*util excess
@@ -68,11 +68,11 @@ STATE_KB = {
 }
 
 # ---------------------------------------------------------------------------
-# dynamic load scenarios (requirement 2). generated from their own rng stream
-# [seed, 777, k] so the ass2 workload (robots, requests, base slowdown) is unchanged
-# load factor multiplies the ass2 hidden slowdown of the node
+# dynamic load scenarios. generated from their own rng stream
+# [seed, 777, k] so the base workload (robots, requests, base slowdown) is unchanged
+# load factor multiplies the base hidden slowdown of the node
 # ---------------------------------------------------------------------------
-# short, intense load changes: faster than the ass2 scheduler's feedback (it learns a node got slow
+# short, intense load changes: faster than the placement scheduler's feedback (it learns a node got slow
 # only from jobs that finished there), so tasks already placed get caught by them
 BG_RATE_PER_S = 0.06                 # random background tasks per node per second (~1 per 17 s)
 BG_MEAN_DURATION_S = 3.0             # exponential duration
@@ -98,12 +98,12 @@ REFERENCE_SCENARIO = {"static": []}  # no dynamic load at all, only to measure t
 ALL_SCENARIOS = dict(SCENARIOS, **REFERENCE_SCENARIO)
 
 # ---------------------------------------------------------------------------
-# approaches compared (requirement 5)
+# approaches compared
 # ---------------------------------------------------------------------------
 _P = dict(detector="trend", selector="proposed", kappa=KAPPA, margin=MARGIN,
           min_gain=MIN_GAIN_MS, max_mig=MAX_MIGRATIONS)
 APPROACHES = {
-    "none": dict(detector=None, selector=None),                          # ass2, task stays
+    "none": dict(detector=None, selector=None),                          # static placement, task stays
     "basic": dict(detector="threshold", selector="basic", max_mig=1),    # reactive threshold + least loaded
     "proposed": dict(_P),
     "proposed_no_stability": dict(_P, kappa=0.0),                        # ablations

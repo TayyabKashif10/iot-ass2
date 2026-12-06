@@ -1,5 +1,5 @@
 """
-extension.py - plugs the migration module into the ass2 simulator
+extension.py - plugs the migration module into the fog simulator (simulator.run)
 
     from extension import make_extension
     out = simulator.run(workload, policy, extension=make_extension("proposed"))

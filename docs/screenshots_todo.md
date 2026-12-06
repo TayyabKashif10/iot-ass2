@@ -1,6 +1,6 @@
 # Screenshots to take for the PDF report
 
-## Code (the assignment requires "screenshots of the implemented Python code")
+## Code (screenshots of the implemented Python code)
 | # | File and section | Why |
 |---|---|---|
 | 1 | `src/config.py`: `FOG_NODES`, `TASK_TYPES`, `HEAVY_TASK_TYPES`, `CONDITIONS` | system parameters and operating conditions |
@@ -12,7 +12,7 @@
 | 7 | `src/predictor.py` and `src/train_predictor.py` (`fit`) | the XGBoost predictor |
 | 8 | `src/run_experiments.py`: `summarize()` | the metrics |
 
-## Execution and output (the assignment requires "screenshots of program execution and output")
+## Execution and output (screenshots of program execution and output)
 | # | Command | What to capture |
 |---|---|---|
 | A | `.venv\Scripts\python src\demo.py` | Part 1 (Table 3 replay, "check passed") and one or two request traces from Part 2, where the baseline takes about 2 s and the proposed scheduler about 80 ms (the text is also in `results/demo_output.txt`) |

@@ -1,8 +1,8 @@
 """
-run_migration_experiments.py - ass3: scenarios x traffic x fleet x seeds x migration approaches
+run_migration_experiments.py - migration experiments: scenarios x traffic x fleet x seeds x migration approaches
 
-initial placement is always the ass2 technique (LatencyAware, 'proposed'); only the migration
-approach changes. same structure as ass2's run_experiments.py, its summarize() is reused.
+initial placement is always the latency-aware scheduler (LatencyAware, 'proposed'); only the migration
+approach changes. same structure as run_experiments.py, its summarize() is reused.
 
 writes results/migration/runs.csv (one row per run), raw/ (every request), events/ (every migration),
 trace/ (monitor samples, seed 1, 50 robots, main approaches only)
@@ -30,7 +30,7 @@ from extension import make_extension                  # noqa: E402
 from monitor import NodeMonitor                       # noqa: E402
 from policies import make_policy                      # noqa: E402
 from predictor import WaitPredictor                   # noqa: E402
-from run_experiments import summarize                 # noqa: E402  (ass2 metrics)
+from run_experiments import summarize                 # noqa: E402  (same metric set)
 from simulator import run                             # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -126,7 +126,7 @@ def main():
     order = ["scenario", "traffic", "fleet", "approach", "dt", "seed"]
     df = pd.DataFrame(rows).sort_values(order)
     out = Path(a.out)
-    if out.exists():                       # keep old rows, so runs can be added later (like ass2)
+    if out.exists():                       # keep old rows, so runs can be added later (like run_experiments)
         old = pd.read_csv(out)
         old = old.merge(df[KEY], on=KEY, how="left", indicator=True)
         old = old[old["_merge"] == "left_only"].drop(columns="_merge")

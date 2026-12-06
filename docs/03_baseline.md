@@ -1,6 +1,6 @@
 # 3. Baseline: nearest-compatible-node execution (established first)
 
-## Definition (ass1 §1.2): `policies.NearestNode`
+## Definition: `policies.NearestNode`
 The request goes to the fog node that serves the robot's **current Wi-Fi zone** (AP1→F1, AP2→F2, AP3→F3), and that node runs **both** O1 and O2. If that node is unavailable (the failure condition), the request goes to the nearest *available* node, the one with the lowest wired delay from the AP. The GPU server F4 is not "nearest" to any AP, so the baseline never uses it. There is no prediction, splitting or mobility awareness.
 
 The baseline was run first, on its own (`run_experiments.py --policies nearest`), to check the simulator and to establish reference numbers before the optimisation was added.
@@ -28,13 +28,13 @@ The baseline was run first, on its own (`run_experiments.py --policies nearest`)
 
 Utilisation is averaged over the whole run, so a 93–97 % average means the node is far above 100 % during bursts and degradation windows. The GPU node F4 stays at **0 %** utilisation in every case.
 
-## Observations (these motivate the optimisation, as argued in ass1 §1.3)
+## Observations (these motivate the optimisation)
 1. **Hotspot overload.** In burst traffic, most robots are in the AP2 zone, so F2 receives most of the work. Under heavy tasks or degradation it saturates, and queue waits grow to seconds. At 50 robots in burst traffic, the mean O1 queue wait is 9.5 s (heavy mix) and 2.4 s (degraded node), even though F1 and F3 are lightly used.
 2. **Blind to node state.** The baseline keeps sending work to F2 while it is 3× slower (degraded), and to whichever node it falls back on when F2 fails. That fallback is F1, which then overloads. The timeline (`figures/fig05_latency_over_time.png`) shows a latency spike every time a node degrades or fails.
 3. **Unused fast hardware.** The F4 GPU would run perception about 3× faster, but it is never chosen because it is not nearest to anyone.
 4. **The network is not the bottleneck.** Upload, forwarding and return together take only about 21 ms. Queueing and processing dominate (`figures/fig07_latency_breakdown.png`).
 
-Two simple alternatives from ass1 §6 were also run, with the same single-node execution:
+Two simple alternatives were also run, with the same single-node execution:
 - **Least loaded:** the node with the fewest committed jobs. Mean latency 80–131 ms.
 - **Round robin:** cycles through the nodes. Mean latency 82–467 ms; it does badly in the complex condition, because it keeps feeding the degraded node.
 

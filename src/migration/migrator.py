@@ -6,8 +6,8 @@ execute_stage(): the stage (O1 or O2) of one request. it runs on PreemptibleQueu
 on_tick(): called after every monitor sample. for every task on an overloaded queue
     (back of the queue first) it asks the selector stay or move; if move:
 migration procedure
-    1. decide + reserve: reservation (ass2 Job) is moved src -> dst right away, so the next
-       decisions (migrator and the ass2 scheduler) already see it
+    1. decide + reserve: reservation (Job) is moved src -> dst right away, so the next
+       decisions (migrator and the placement scheduler) already see it
     2. freeze: interrupt the stage process; a waiting task leaves the queue, a running one keeps
        its progress (checkpoint), worker is released
     3. checkpoint: T_ckpt = 1.5 ms (running tasks only)

@@ -1,12 +1,12 @@
 """
 engine.py - progressive, preemptible execution of a task on a fog service queue
 
-ass2's ServiceQueue.execute() looks at the slowdown once when the job starts and then sleeps
+ServiceQueue.execute() looks at the slowdown once when the job starts and then sleeps
 for the whole processing time, so a load spike in the middle of a job never hits it.
-PreemptibleQueue (a subclass, ass2 class unchanged) instead:
+PreemptibleQueue (a subclass, ServiceQueue unchanged) instead:
   * integrates the remaining work exactly over the piecewise-constant slowdown
     rate = speed / (slowdown(t) * noise)   [work-ms per ms]
-    -> same result as ass2 when the slowdown is constant
+    -> same result as ServiceQueue.execute() when the slowdown is constant
   * can be interrupted (simpy.Interrupt) while waiting (leaves the queue) or while running
     (progress is kept = checkpoint), so the migrator can move it
   * keeps counters the monitor reads: busy time, work done, who is present / running
@@ -80,7 +80,7 @@ class PreemptibleQueue(ServiceQueue):
             self.busy_work_total += elapsed
             self.work_done_total += work
 
-    # ---- reservations (ass2 Job objects, what the ass2 scheduler sees) ------------------
+    # ---- reservations (Job objects, what the placement scheduler sees) ------------------
     def transfer_out(self, key):
         return self.jobs.pop(key, None)
 
@@ -151,7 +151,7 @@ class PreemptibleQueue(ServiceQueue):
         self.res.release(req)
         self.running = None
         del self.present[task.key]
-        # same feedback as ass2 execute()
+        # same feedback as ServiceQueue.execute()
         self.recent_ratio.append(proc / job.nominal_ms)
         self.recent_service.append(proc)
         self.recent_wait.append(wait)

@@ -8,15 +8,15 @@
 
   | Policy | Kind |
   |---|---|
-  | nearest node | **primary baseline** (ass1 §1.2) |
-  | least loaded | baseline (ass1 §6) |
-  | round robin | baseline (ass1 §6) |
+  | nearest node | **primary baseline** |
+  | least loaded | baseline |
+  | round robin | baseline |
   | **proposed** | the technique |
-  | without ML, without split, without mobility | ablations (ass1 §6) |
+  | without ML, without split, without mobility | ablations |
   | ML before feedback retraining | analysis of the feedback loop |
 
   That is 8 policies × 16 cases × 5 seeds = 640 runs.
-- **Metrics** (ass1 §6):
+- **Metrics**:
   - end-to-end latency, from sensor event to result at the robot: mean, p95 and p99
   - task completion time, from submission to the end of fog processing
   - deadline-miss rate
@@ -107,7 +107,7 @@ Two mechanisms explain the gain:
 1. **Avoiding overloaded and degraded queues.** The baseline piles the hotspot onto F2: 93–97 % average perception utilisation, so far above 100 % during bursts. The predicted waits and the observed slowdown steer requests away, cutting O1 queue waits from seconds to about 2–4 ms (fig08). This mechanism produces the very large reductions in the burst and degraded cases.
 2. **Matching operations to hardware with split placement.** Perception runs on the GPU node F4: about 10 ms instead of about 30 ms, or 17 ms instead of 41–45 ms with heavy tasks. Coordination runs on a lightly loaded CPU node, avoiding F4's map setup cost. 85–100 % of eligible requests are split. This costs about 2 ms of inter-fog transfer and a few ms of extra network delay, because F4 is further away: network and edge time is 27–41 ms per request under the proposed scheduler against 21–37 ms under the baseline. It saves 20–28 ms of processing.
 
-   This is the trade-off described in ass1: *a node that is physically farther away can sometimes finish a task sooner*. It is also why the proposed scheduler beats least-loaded by about 23 %: least-loaded fixes mechanism 1 but not mechanism 2.
+   This is the core trade-off of the technique: *a node that is physically farther away can sometimes finish a task sooner*. It is also why the proposed scheduler beats least-loaded by about 23 %: least-loaded fixes mechanism 1 but not mechanism 2.
 
 ## 5.5 Ablation study
 
@@ -135,7 +135,7 @@ What each row shows:
   | complex | −0.1 to +0.6 % |
   | degraded node | −0.6 to −1.3 % |
 
-  - *Why it helps with the heavy mix:* when jobs of very different sizes share a queue, queue length is a poor proxy for wait, and the per-type features matter. This is what ass1 §3.2 predicted.
+  - *Why it helps with the heavy mix:* when jobs of very different sizes share a queue, queue length is a poor proxy for wait, and the per-type features matter. This is what the technique's design anticipated.
   - *Why it hurts under degradation:* when a node suddenly becomes 3× slower, the model, trained mostly on normal states, adapts more slowly than the simple rule.
   - *Why the end-to-end effect is small overall:* the latency-aware scheduler keeps every queue short, so a few milliseconds of wait-prediction error rarely changes which placement wins.
 - **The feedback-retraining round matters.** Without it, the ML version is *worse* than the rule-based one (2.1 % vs 1.5 % misses; see 04 §4.2).

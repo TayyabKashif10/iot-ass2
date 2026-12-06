@@ -21,11 +21,11 @@ decide(request, context):
 ```
 
 - **Mobility awareness.** The robot's planned route (up to 5 s ahead) gives the AP it will be on at the predicted completion time. The return delay is estimated through that AP, and a 30 ms handover is predicted if it differs from the current AP.
-- **Ablation flags (ass1 §6):**
+- **Ablation flags:**
   - `wait_estimator="queue_len"`: rule-based wait, queue length × recent mean service time.
   - `allow_split=False`: single-node placements only.
   - `mobility_aware=False`: assumes the robot stays on its current AP.
-- **Fallback.** If no model file exists, the wait estimate becomes the recent mean observed wait (ass1 §3.2).
+- **Fallback.** If no model file exists, the wait estimate becomes the recent mean observed wait.
 
 ## 4.2 Waiting-time predictor (XGBoost)
 
@@ -47,7 +47,7 @@ decide(request, context):
   - random placements, single or split, mixed 40 % with nearest-node
   - nearest-node
   - the rule-based latency-aware scheduler
-- **Round 2 (feedback loop, ass1 §5.3 step 7)** (54 runs): the proposed scheduler, using the round-1 model, ran on the training seeds, and its logged outcomes were added.
+- **Round 2 (feedback loop)** (54 runs): the proposed scheduler, using the round-1 model, ran on the training seeds, and its logged outcomes were added.
 - **Size reduction:** most zero-wait rows were dropped (70 % of them), and the rest re-weighted by 1/0.3 so the model stays unbiased. That leaves 919,574 rows.
 
 **Model:** XGBoost regressor with 400 trees, depth 6 and learning rate 0.05 (`hist`, weighted squared error). It was trained on seeds 101–102 (611,819 rows) and **tested on the held-out seed 103** (307,755 rows).
@@ -56,9 +56,9 @@ decide(request, context):
 |---|---|---|---|
 | **XGBoost (final model)** | **33.6 ms** | **5.4 ms** | **0.958** |
 | Queue length × recent mean service (rule) | 180.9 ms | 140.4 ms | 0.545 |
-| Recent mean wait (ass1 fallback) | 57.2 ms | 11.2 ms | 0.919 |
+| Recent mean wait (rule-based fallback) | 57.2 ms | 11.2 ms | 0.919 |
 
-The all-rows MAE is large because the test set contains saturated nearest-node queues with waits of several seconds. The < 500 ms column covers the range that matters for scheduling. In both columns XGBoost is **2–26× more accurate** than the non-learned estimates (`figures/fig11_predictor_accuracy.png`). Equal queue lengths do not imply equal waits, because jobs differ in size and node speed varies (ass1 §3.2). The model captures this; the rule does not. The most important features are the queued work and the recent slowdown (`figures/fig12_feature_importance.png`).
+The all-rows MAE is large because the test set contains saturated nearest-node queues with waits of several seconds. The < 500 ms column covers the range that matters for scheduling. In both columns XGBoost is **2–26× more accurate** than the non-learned estimates (`figures/fig11_predictor_accuracy.png`). Equal queue lengths do not imply equal waits, because jobs differ in size and node speed varies. The model captures this; the rule does not. The most important features are the queued work and the recent slowdown (`figures/fig12_feature_importance.png`).
 
 ![Predictor accuracy](figures/fig11_predictor_accuracy.png)
 
@@ -70,11 +70,11 @@ The all-rows MAE is large because the test set contains saturated nearest-node q
 | ML, round-2 (final) model | **76.9 ms** | **174.7 ms** | **1.5 %** |
 | rule-based (no ML), for reference | 77.2 ms | 175.2 ms | 1.5 % |
 
-The difference is largest in the hardest case, complex, burst traffic, 50 robots: deadline misses are 7.9 % with the round-1 model against 5.6 % with the final one. Lesson for the report: an accurate offline model is not automatically a good model inside the control loop. The feedback loop that ass1 proposes is what makes it work.
+The difference is largest in the hardest case, complex, burst traffic, 50 robots: deadline misses are 7.9 % with the round-1 model against 5.6 % with the final one. Lesson for the report: an accurate offline model is not automatically a good model inside the control loop. The feedback loop of the technique is what makes it work.
 
-## 4.3 Verification against the ass1 worked example (Table 3)
+## 4.3 Verification against the worked placement example
 
-`demo.py` part 1 passes the hypothetical numbers from ass1 Table 3 (deadline 160 ms, 10 ms common overhead) through the scheduler's `select()` function:
+`demo.py` part 1 passes the hypothetical numbers of the worked placement example (deadline 160 ms, 10 ms common overhead) through the scheduler's `select()` function:
 
 ```
 A -> A  total 216  misses deadline
@@ -82,7 +82,7 @@ A -> B  total 146  meets deadline   <- p*
 B -> B  total 198  misses deadline
 improvement vs A -> A: 32.4 %
 ```
-This matches ass1 exactly (output saved in `results/demo_output.txt`).
+This matches the expected result exactly (output saved in `results/demo_output.txt`).
 
 ## 4.4 Live demonstration
 
@@ -97,4 +97,4 @@ This matches ass1 exactly (output saved in `results/demo_output.txt`).
 
 The measured result was **78.9 ms**. The baseline sent the *same* request to the degraded F2. There it waited **2,029 ms** in the perception queue and needed 135 ms of processing, for **2,252 ms** in total. Over those 40 s, the proposed scheduler averaged 63.6 ms against 679.3 ms for the baseline.
 
-The typical decision is: **perception on the GPU node F4, coordination on a lightly loaded CPU node near the robot** (split placement). That is the split-node option of ass1 §3.1. F4's map service is not preloaded, so it is rarely used for O2. Degraded or failed nodes are avoided automatically, because their observed slowdown, or their absence, enters the latency estimate.
+The typical decision is: **perception on the GPU node F4, coordination on a lightly loaded CPU node near the robot** (split placement). That is the split-node placement option. F4's map service is not preloaded, so it is rarely used for O2. Degraded or failed nodes are avoided automatically, because their observed slowdown, or their absence, enters the latency estimate.

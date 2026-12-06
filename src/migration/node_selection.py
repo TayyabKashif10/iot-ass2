@@ -1,11 +1,11 @@
 """
-node_selection.py - migration decision + next-best-node selection (ass3 requirement 4)
+node_selection.py - migration decision + next-best-node selection (cost-based stay-or-move)
 
-CostModel = latency estimates, reusing the ass2 pieces:
+CostModel = latency estimates, reusing the latency-aware scheduler's pieces:
     stay at node c:   T_stay = ahead_c/eff_c + left/eff_c + down(c)
     move to node n:   T_mig(n) = T_ckpt + T_transfer(c->n, input + state) + T_restore
                                  + W_n + setup_n + remaining_work/(speed_n * eff_n) + down(n)
-        W_n    = max(ass2 wait estimator (XGBoost, LatencyAware._waits), backlog_n / eff_n)
+        W_n    = max(wait estimator (XGBoost, LatencyAware._waits), backlog_n / eff_n)
         down() = O1 stage: inter-fog transfer of the O1 result to the O2 node
                  last stage: return to the robot's PREDICTED AP + handover (LatencyAware._return_estimate)
         transfer uses environment.inter_fog_ms = link delay + size / bandwidth
@@ -41,7 +41,7 @@ class CostModel:
 
     def __init__(self, cluster, monitor, workload, policy):
         self.cluster, self.mon, self.wl = cluster, monitor, workload
-        # reuse ass2 estimators; if the initial policy isnt the ass2 one, make a helper
+        # reuse the LatencyAware estimators; if the initial policy isnt LatencyAware, make a helper
         if isinstance(policy, LatencyAware):
             self.est = policy
         else:

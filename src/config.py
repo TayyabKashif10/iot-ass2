@@ -6,7 +6,7 @@ numbers are kinda made up, they just look reasonable for a warehouse. not measur
 """
 
 # ---------------------------------------------------------------------------
-# warehouse size + wifi APs (3 of them, from ass1 table 4)
+# warehouse size + wifi APs (3 of them)
 # ---------------------------------------------------------------------------
 WAREHOUSE_LENGTH_M = 90.0          # one long corridor
 ZONE_WIDTH_M = 30.0                # 1 AP per zone
@@ -85,7 +85,7 @@ BURST_PERIOD_MS = 60000.0
 BURST_LENGTH_MS = 15000.0
 BURST_RATE_MULT = 2.0
 
-STATUS_PERIOD_MS = 1000.0          # status report every ~1s (ass1 3.2)
+STATUS_PERIOD_MS = 1000.0          # status report every ~1s
 
 SIM_DURATION_MS = 300_000.0        # 5 min per run
 WARMUP_MS = 10_000.0               # ignore first 10s, system is still warming up
@@ -94,7 +94,7 @@ EVAL_SEEDS = [1, 2, 3, 4, 5]
 TRAIN_SEEDS = [101, 102, 103]      # 101,102 for training, 103 for testing
 
 # ---------------------------------------------------------------------------
-# operating conditions (ass1 table 4). each one just overrides a few values from above
+# operating conditions. each one just overrides a few values from above
 # ---------------------------------------------------------------------------
 # degraded node: some heavy job (backup or whatever) slows one node down every now and then
 DEGRADED_NODE = None

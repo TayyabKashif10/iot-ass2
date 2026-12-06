@@ -1,5 +1,5 @@
 """
-monitor.py - periodic node monitoring (ass3 requirement 3)
+monitor.py - periodic node monitoring (monitoring every dt)
 
 every dt ms, for every node and service queue:
     util       = busy time in the window / dt

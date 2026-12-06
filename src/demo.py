@@ -1,7 +1,7 @@
 """
 demo.py - prints what the scheduler does step by step, for the screenshots
 
-part 1: table 3 example from ass1, should pick A->B (146 ms)
+part 1: worked placement example (hypothetical numbers), should pick A->B (146 ms)
 part 2: runs first 40s of the degraded condition and prints candidates for a few requests,
         what it chose, and what actually happened
 """
@@ -20,9 +20,9 @@ LINE = "-" * 96
 
 def part1_table3():
     print("=" * 96)
-    print("PART 1 - Replay of ass1 Table 3 (hypothetical numbers, deadline 160 ms)")
+    print("PART 1 - Worked placement example (hypothetical numbers, deadline 160 ms)")
     print("=" * 96)
-    common = 10  # sensing etc, from ass1 4.2
+    common = 10  # sensing etc
     rows = [("A", "A", 12, 47, 0, 135, 12), ("A", "B", 12, 47, 16, 45, 16), ("B", "B", 32, 95, 0, 45, 16)]
     cands = []
     for a, b, up, o1, inter, o2, ret in rows:
@@ -38,7 +38,7 @@ def part1_table3():
           f"({best['total']} ms), deadline risk = {risk}")
     print(f"improvement vs running both stages on A = (216 - {best['total']}) / 216 = {gain:.1f} %")
     assert best["placement"] == ("A", "B") and best["total"] == 146 and not risk
-    print("check passed: matches ass1 (A -> B, 146 ms, 32.4 %)\n")
+    print("check passed: matches the expected result (A -> B, 146 ms, 32.4 %)\n")
 
 
 def part2_live(n_show=3):

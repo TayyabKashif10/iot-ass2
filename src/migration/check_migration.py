@@ -3,7 +3,7 @@ check_migration.py - sanity checks for the migration module (prints PASS/FAIL pe
 
     .venv\\Scripts\\python src\\migration\\check_migration.py
 
-1. engine: PreemptibleQueue gives the same processing time as ass2's ServiceQueue.execute()
+1. engine: PreemptibleQueue gives the same processing time as the non-preemptive ServiceQueue.execute()
    when the slowdown is constant during the job
 2. engine: interrupt in the middle + resume on an identical node (no transfer cost)
    -> same total processing time, no work lost (checkpoint)
@@ -90,10 +90,10 @@ def engine_checks():
             res["new"] = yield from p.serve(t, Const(slow))
         env.process(new())
         env.run()
-        check(f"1. engine == ass2 execute() ({node} {svc})", abs(res["old"][1] - res["new"][2]) < 1e-9,
+        check(f"1. engine == ServiceQueue.execute() ({node} {svc})", abs(res["old"][1] - res["new"][2]) < 1e-9,
               f"old {res['old'][1]:.6f} ms, new {res['new'][2]:.6f} ms")
 
-    # slowdown jumps x4 in the middle of the job -> progressive engine feels it, ass2 one does not
+    # slowdown jumps x4 in the middle of the job -> progressive engine feels it, the non-preemptive one does not
     env = simpy.Environment()
     p = PreemptibleQueue(env, "F1", "perc", rng)
     p.commit((0, 1), "route", 40.0)

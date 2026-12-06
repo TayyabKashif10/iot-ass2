@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ass3 (migration module), runs everything for it. needs the ass2 model (models/wait_xgb.json),
+# task migration module, runs everything for it. needs the XGBoost wait model (models/wait_xgb.json),
 # so run pipeline.sh first if starting from zero. about 25 min on 6 workers (git bash)
 set -e
 cd "$(dirname "$0")"

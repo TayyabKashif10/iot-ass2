@@ -2,7 +2,7 @@
 environment.py - fog nodes, queues and network delays
 
 every node has 2 services (perc and map), each one has its own fifo queue + 1 worker.
-so perc queue can be short while map queue is long, like the table 3 example in ass1
+so perc queue can be short while map queue is long, like in the worked placement example (demo.py part 1)
 """
 from collections import deque
 from dataclasses import dataclass
@@ -156,7 +156,7 @@ class FogCluster:
     # holds all the queues
 
     def __init__(self, env, seed, queue_cls=None):
-        # queue_cls: ass3 migration module passes its own queue type, default is the normal one
+        # queue_cls: the migration module passes its own queue type, default is the normal one
         rng = np.random.default_rng([seed, 4242])
         self.env = env
         queue_cls = queue_cls or ServiceQueue
