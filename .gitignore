@@ -1,5 +1,9 @@
 .venv/
 __pycache__/
+
+# generated data: not code, not documents (regenerate with pipeline.sh / pipeline_migration.sh)
 data/
-results/raw/
-results/predictor_test.csv
+models/
+results/**
+!results/**/
+!results/**/*.md

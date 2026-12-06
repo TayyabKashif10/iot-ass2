@@ -155,10 +155,12 @@ class ServiceQueue:
 class FogCluster:
     # holds all the queues
 
-    def __init__(self, env, seed):
+    def __init__(self, env, seed, queue_cls=None):
+        # queue_cls: ass3 migration module passes its own queue type, default is the normal one
         rng = np.random.default_rng([seed, 4242])
         self.env = env
-        self.queues = {(n, s): ServiceQueue(env, n, s, rng)
+        queue_cls = queue_cls or ServiceQueue
+        self.queues = {(n, s): queue_cls(env, n, s, rng)
                        for n in C.NODE_IDS for s in ("perc", "map")}
         self.active = True
         env.process(self._status_loop())
